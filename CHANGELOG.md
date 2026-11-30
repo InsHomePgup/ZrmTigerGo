@@ -1,5 +1,11 @@
 # 更新日志
 
+## [1.2.0](https://github.com/InsHomePgup/ZrmTigerGo/compare/v1.1.0...v1.2.0) (2026-11-30)
+
+### 新功能
+
+* 重命名为 ZrmTigerGo，默认启用 MyRime 主题，同步 MyRimeConfig v1.3.0 并支持推 tag 自动发版 ([656395e](https://github.com/InsHomePgup/ZrmTigerGo/commit/656395e7385c4aa5e372142995e99f7933f3def8))
+
 ## [1.1.0](https://github.com/InsHomePgup/trime/compare/v1.0.3...v1.1.0) (2026-11-10)
 
 ### 新功能
