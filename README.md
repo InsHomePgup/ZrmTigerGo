@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2015 - 2024 Rime community
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
-# Trime 自定义（个人版）
+# ZrmTigerGo
 
 **仅供个人使用**的 Trime（同文输入法）定制版，fork 自 [osfans/trime]，内嵌了我自己的 Rime 配置仓库
 [InsHomePgup/MyRimeConfig] 作为默认方案数据。装完 APK 即可直接使用，不需要再手动导入配置。
@@ -38,7 +38,7 @@ iOS 上保持一致，不用再手动同步词库、方案、Lua 脚本。
 
 Release 页面提供已签名的正式版 APK：
 
-👉 [Releases](https://github.com/InsHomePgup/trime/releases)
+👉 [Releases](https://github.com/InsHomePgup/ZrmTigerGo/releases)
 
 只提供 `arm64-v8a` 一个 APK，适用于近几年的安卓手机（很老的 32 位手机不支持）。电脑上的
 Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译，可以直接装这个 APK。
@@ -50,12 +50,12 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
 
 ### 首次设置
 
-打开「Trime 自定义」，会出现三步设置向导，**三步都要完成**：
+打开「ZrmTigerGo」，会出现三步设置向导，**三步都要完成**：
 
 1. **请求存储权限**：点「授予权限」并允许。部署结果和个人词库存放在手机存储的 `rime/` 目录
    （`/sdcard/rime`）里，**没有这个权限就无法部署，打字会直接上屏英文、没有候选**
-2. **启用输入法**：跳到系统设置后，打开「Trime 自定义」的开关
-3. **选择输入法**：在弹出的列表里选「Trime 自定义」作为当前输入法
+2. **启用输入法**：跳到系统设置后，打开「ZrmTigerGo」的开关
+3. **选择输入法**：在弹出的列表里选「ZrmTigerGo」作为当前输入法
 
 完成后回到 App 主界面，点一次 **「部署」**，等提示「部署完成」。第一次部署要编译词库，
 可能需要一分钟左右，期间打字没有候选是正常的。
@@ -83,7 +83,7 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
 
 **打字直接上屏英文、没有候选**：
 
-1. 检查存储权限：系统设置 → 应用 → Trime 自定义 → 权限
+1. 检查存储权限：系统设置 → 应用 → ZrmTigerGo → 权限
 2. 在 App 里点「部署」，看提示是「部署完成」还是「部署失败」。失败的话，点那条提示就能看到错误日志
 3. 单击「中文/西文」键，确认当前不是西文模式
 4. 切到自然码双拼试试，判断是所有方案都不行，还是只有某个方案不行
@@ -107,8 +107,11 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
   `installOpenCCData` 和官方 OpenCC 数据一起拷进 `assets/shared/opencc`
   （见 `build-logic/convention/src/main/kotlin/OpenCCDataPlugin.kt`）。这个目录**不能**用符号链接，
   否则构建时官方数据会写进 submodule
-- `applicationId` 改为 `com.osfans.trime.myconfig`，App 名称改为「Trime 自定义」，用于和官方版共存
-- CI 工作流全部改为只手动触发、只跑 ubuntu；Release 工作流改为手动填版本号，自动打 tag 并发布
+- `applicationId` 改为 `com.osfans.trime.myconfig`，App 名称改为「ZrmTigerGo」，用于和官方版共存
+- 默认主题改为 `MyRime`（`myrime.trime.yaml`），从 [MyRimeConfig][InsHomePgup/MyRimeConfig] 统一生成，
+  保持与 iOS 元书相同的布局与纯色深浅配色，并默认开启边缘按键区域扩展和单行逗号长按弹窗
+- CI 工作流全部只跑 ubuntu；`Release` 支持在推送 `v*.*.*` tag（如 `release-it` 发版）时自动构建并发布 APK，
+  也保留手动触发
   （`permissions: contents: write` 让 fork 上默认的 `GITHUB_TOKEN` 有权限推 tag、建 Release）
 - 版本号用自己的编号（`v1.0.0`、`v1.0.1`…），不跟随上游的 `v3.3.x`。tag 名会通过
   `git describe` 成为 App 里显示的版本号
@@ -120,8 +123,8 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
 2. 在本仓库执行：`git submodule update --init --remote app/data/rime/myrime`
 3. 如果这次改动在 MyRimeConfig **顶层**新增了文件/目录，重新跑一次
    `script/link-custom-data.sh` 补建符号链接（已有文件内容的更新、子目录如 `lua/`、`opencc/`
-   里的新增文件都不需要这步）。`.git`、`deploy.*`、`LICENSE`、`README.md`、`CLAUDE.md`、
-   `recipe.yaml`、`opencc` 会被跳过
+   里的新增文件都不需要这步）。`.git*`、`.release-it.json`、`deploy*`、`LICENSE`、
+   `*.md`、`recipe.yaml`、`opencc`、`yuanshu-skin`、`docs` 等非运行时文件会被跳过
 4. `git add app/data/rime/myrime && git commit -m "chore: update myrime"`。
    如果 MyRimeConfig 改了词库，先跑 `script/prebuild-rime-data.sh` 重新预编译（产物不提交，
    本地打包和 CI 都会用到最新的）
@@ -133,20 +136,21 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
    ```
    它会按 Conventional Commits 决定版本号（有 `feat` 升次版本号，如 1.0.3 → 1.1.0；
    只有 `fix` 等升修订号），把这次的改动写进 `CHANGELOG.md`，提交 `chore: 发布 vX.Y.Z`，
-   打 tag 并推送。只认 `v1.*` 的 tag，上游的 `v3.3.x` 不参与计算。要求在 `main` 上、工作区干净
+   打 tag 并推送（`v*.*.*` tag 推送后会自动触发 [Actions → Release](https://github.com/InsHomePgup/ZrmTigerGo/actions/workflows/release-ci.yml)
+   构建并发布 APK）。只认 `v1.*` 的 tag，上游的 `v3.3.x` 不参与计算。要求在 `main` 上、工作区干净
 6. 打包，二选一：
    - **本地**（约半分钟，需要 `key/` 和 `keystore.properties`）：`BUILD_ABI=arm64-v8a ./gradlew assembleRelease`，
      APK 在 `app/build/outputs/apk/release/`
-   - **GitHub**：到 [Actions → Release](https://github.com/InsHomePgup/trime/actions/workflows/release-ci.yml)
-     点 **Run workflow**，分支选 `main`，版本号填 release-it 刚发的那个（如 `v1.1.0`）。tag 已经存在，
+   - **GitHub**：推送 `vX.Y.Z` tag 后会自动触发；也可到 [Actions → Release](https://github.com/InsHomePgup/ZrmTigerGo/actions/workflows/release-ci.yml)
+     点 **Run workflow**，分支选 `main`，版本号填 release-it 刚发的那个（如 `v1.2.0`）。tag 已经存在，
      工作流会直接构建它并创建 Release，约 15–20 分钟后 APK 出现在
-     [Releases](https://github.com/InsHomePgup/trime/releases) 页面
+     [Releases](https://github.com/InsHomePgup/ZrmTigerGo/releases) 页面
 
 本仓库自己的更新日志是 `CHANGELOG.md`（从 v1.1.0 开始）；上游 osfans/trime 原来的更新日志移到了
 `docs/CHANGELOG-upstream.md`。
 
-所有工作流都只在 ubuntu 上跑，并且**只能手动触发**，push 不会自动构建。想在发正式版之前先试一下，可以
-在 [Actions → Commit](https://github.com/InsHomePgup/trime/actions/workflows/commit-ci.yml) 页面点
+所有工作流都只在 ubuntu 上跑，push 分支不会自动构建；只有推送 `v*.*.*` tag 时会自动触发正式版 Release 构建。
+想在发正式版之前先试一下，可以在 [Actions → Commit](https://github.com/InsHomePgup/ZrmTigerGo/actions/workflows/commit-ci.yml) 页面点
 **Run workflow** 构建 debug 版，跑完后在该次运行页面底部的 Artifacts 下载 `trime-ubuntu-24.04`（包名带 `.debug`，可以和
 正式版同时安装）。
 

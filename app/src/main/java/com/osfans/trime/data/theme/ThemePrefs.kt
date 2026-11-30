@@ -19,7 +19,7 @@ class ThemePrefs(
         string(
             R.string.selected_theme,
             SELECTED_THEME,
-            "ios.trime", // 默认使用 iOS 风格主题（assets/shared/ios.trime.yaml）
+            "myrime.trime", // 默认使用 MyRime 主题（assets/shared/myrime.trime.yaml）
             R.string.selected_theme_summary,
         )
 

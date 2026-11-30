@@ -4,12 +4,14 @@
 
 name: Release
 on:
-  # 只手动触发：Actions 页面 → Release → Run workflow，填版本号（如 v1.0.2）
-  # tag 不存在：在所选分支最新提交上创建 tag 并发布；tag 已存在：重新构建该 tag 并更新 Release
+  # 推送 vX.Y.Z tag（如 release-it 发版）自动构建并发布 APK；也保留手动触发
+  push:
+    tags:
+      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       version:
-        description: "版本号，如 v1.0.2"
+        description: "版本号，如 v1.2.0"
         required: true
         type: string
 env:
@@ -30,23 +32,34 @@ jobs:
           fetch-depth: 0
 
       - name: Create or checkout tag
+        id: meta
         env:
-          VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            VERSION="$REF_NAME"
+          else
+            VERSION="$INPUT_VERSION"
+          fi
           if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
-            echo "版本号格式不对：$VERSION（应为 v1.0.2 这种）" >&2
+            echo "版本号格式不对：$VERSION（应为 v1.2.0 这种）" >&2
             exit 1
           fi
-          if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
-            echo "tag $VERSION 已存在，重新构建该 tag"
-            git checkout -q "$VERSION"
-            git submodule update --init --recursive
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag "$VERSION"
-            git push origin "$VERSION"
+          if [ "$EVENT_NAME" != "push" ]; then
+            if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
+              echo "tag $VERSION 已存在，重新构建该 tag"
+              git checkout -q "$VERSION"
+              git submodule update --init --recursive
+            else
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git tag "$VERSION"
+              git push origin "$VERSION"
+            fi
           fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -103,7 +116,7 @@ jobs:
         uses: mikepenz/release-changelog-builder-action@v4
         with:
           commitMode: true
-          toTag: ${{ inputs.version }}
+          toTag: ${{ steps.meta.outputs.version }}
           ignorePreReleases: true
           configurationJson: |
             {
@@ -117,8 +130,8 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           allowUpdates: true
-          tag: ${{ inputs.version }}
-          prerelease: ${{ contains(inputs.version, 'alpha') || contains(inputs.version, 'beta') }}
+          tag: ${{ steps.meta.outputs.version }}
+          prerelease: ${{ contains(steps.meta.outputs.version, 'alpha') || contains(steps.meta.outputs.version, 'beta') }}
           artifacts: "app/build/outputs/apk/release/*.apk"
           body: |
             ${{ steps.build_changelog.outputs.changelog }}

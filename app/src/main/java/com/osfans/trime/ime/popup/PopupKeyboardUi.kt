@@ -130,7 +130,7 @@ class PopupKeyboardUi(
 
     init {
         val keyCount: Float = keys.size.toFloat()
-        rowCount = ceil(keyCount / 5).toInt()
+        rowCount = if (keys.size <= 7) 1 else ceil(keyCount / 5).toInt()
         columnCount = (keyCount / rowCount).roundToInt()
 
         focusRow = 0
@@ -198,6 +198,7 @@ class PopupKeyboardUi(
                 KeyActionManager.getAction(label).getLabel(KeyboardSwitcher.currentKeyboard).let {
                     when {
                         it.isIconFont -> it
+                        it.length <= 2 -> it
                         it.isNotEmpty() -> String(Character.toChars(it.codePointAt(0)))
                         else -> ""
                     }

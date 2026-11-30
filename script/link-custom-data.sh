@@ -15,7 +15,7 @@ DATA_DIR="$REPO_ROOT/app/data/rime/myrime"
 SHARED_DIR="$REPO_ROOT/app/src/main/assets/shared"
 
 # 非 Rime 运行时文件，不建链接；opencc 由构建任务 installOpenCCData 合并拷贝，不能软链
-EXCLUDE_PATTERN='^(\.git|deploy\.sh|deploy\.ps1|LICENSE|README\.md|CLAUDE\.md|recipe\.yaml|opencc)$'
+EXCLUDE_PATTERN='^(\.git|\.gitignore|\.gitattributes|\.release-it\.json|deploy\.sh|deploy\.ps1|deploy-yuanshu\.py|LICENSE|README\.md|CLAUDE\.md|CHANGELOG\.md|recipe\.yaml|opencc|yuanshu-skin|docs|__pycache__)$'
 
 if [ ! -d "$DATA_DIR" ]; then
     echo "找不到 $DATA_DIR，请先执行 git submodule update --init app/data/rime/myrime" >&2
@@ -24,10 +24,10 @@ fi
 
 mkdir -p "$SHARED_DIR"
 
-# 清理旧的、指向 myrime 的符号链接（不动 trime.yaml / tongwenfeng.trime.yaml 等实体文件）
+# 清理旧的、指向 myrime 的符号链接（不动 trime.yaml / tongwenfeng.trime.yaml / prelude 符号链接等）
 find "$SHARED_DIR" -maxdepth 1 -type l | while read -r link; do
     target="$(readlink "$link")"
-    if [[ "$target" == *"data/rime/myrime"* ]] || [[ "$target" == *"data/rime/prelude"* ]] || \
+    if [[ "$target" == *"data/rime/myrime"* ]] || \
        [[ "$target" == *"data/rime/luna-pinyin"* ]] || [[ "$target" == *"data/rime/stroke"* ]] || \
        [[ "$target" == *"data/rime/essay"* ]]; then
         rm -f "$link"
