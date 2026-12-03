@@ -1,1 +1,1 @@
-../../../../data/rime/myrime/rime.lua
+../../../../data/rime/myrime/rime/rime.lua

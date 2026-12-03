@@ -1,1 +1,1 @@
-../../../../data/rime/myrime/custom_phrase_double.txt
+../../../../data/rime/myrime/rime/custom_phrase_double.txt

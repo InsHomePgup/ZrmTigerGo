@@ -101,9 +101,9 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
 
 - `app/data/rime/myrime` 用 git submodule 指向 [MyRimeConfig][InsHomePgup/MyRimeConfig]，替换了
   官方默认的 `prelude`/`luna-pinyin`/`stroke`/`essay` 四个方案仓库
-- `app/src/main/assets/shared/` 下的符号链接改为指向 `myrime`（由 `script/link-custom-data.sh`
+- `app/src/main/assets/shared/` 下的符号链接改为指向 `myrime/rime/`（由 `script/link-custom-data.sh`
   生成）
-- `myrime/opencc/` 里的 OpenCC 词典（虎码拆分 `hu_cf`、`emoji` 等）由构建任务
+- `myrime/rime/opencc/` 里的 OpenCC 词典（虎码拆分 `hu_cf`、`emoji` 等）由构建任务
   `installOpenCCData` 和官方 OpenCC 数据一起拷进 `assets/shared/opencc`
   （见 `build-logic/convention/src/main/kotlin/OpenCCDataPlugin.kt`）。这个目录**不能**用符号链接，
   否则构建时官方数据会写进 submodule
@@ -121,10 +121,9 @@ Android 模拟器请用 Android 11 及以上的镜像，它们自带 ARM 转译�
 
 1. 照常修改 [MyRimeConfig][InsHomePgup/MyRimeConfig] 并 push（那边不需要为安卓做任何改动）
 2. 在本仓库执行：`git submodule update --init --remote app/data/rime/myrime`
-3. 如果这次改动在 MyRimeConfig **顶层**新增了文件/目录，重新跑一次
+3. 如果这次改动在 MyRimeConfig 的 `rime/` **顶层**新增了文件/目录，重新跑一次
    `script/link-custom-data.sh` 补建符号链接（已有文件内容的更新、子目录如 `lua/`、`opencc/`
-   里的新增文件都不需要这步）。`.git*`、`.release-it.json`、`deploy*`、`LICENSE`、
-   `*.md`、`recipe.yaml`、`opencc`、`yuanshu-skin`、`docs` 等非运行时文件会被跳过
+   里的新增文件都不需要这步）。`opencc` 与 `build` 目录会被跳过（`opencc` 由构建任务单独合并拷贝）
 4. `git add app/data/rime/myrime && git commit -m "chore: update myrime"`。
    如果 MyRimeConfig 改了词库，先跑 `script/prebuild-rime-data.sh` 重新预编译（产物不提交，
    本地打包和 CI 都会用到最新的）

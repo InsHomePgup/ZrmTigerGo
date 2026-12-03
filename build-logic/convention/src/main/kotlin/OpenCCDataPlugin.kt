@@ -30,7 +30,7 @@ class OpenCCDataPlugin : Plugin<Project> {
 
     // 个人配置（MyRimeConfig）里自带的 OpenCC 词典，如虎码拆分、emoji
     private val Project.customDataDir
-        get() = file("data/rime/myrime/opencc")
+        get() = file("data/rime/myrime/rime/opencc")
 
     override fun apply(target: Project) {
         registerInstallTask(target)

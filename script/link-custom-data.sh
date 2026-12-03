@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# 把 app/data/rime/myrime（MyRimeConfig submodule）里的顶层文件/目录，
+# 把 app/data/rime/myrime/rime（MyRimeConfig submodule 的 rime/ 目录）里的顶层文件/目录，
 # 逐一在 app/src/main/assets/shared/ 下建同名符号链接，作为 Trime 内置的
 # sharedDataDir 内容。目录整体软链，子目录内容自动生效。
 #
-# MyRimeConfig 顶层新增文件/目录后，重新运行本脚本即可补建链接
+# MyRimeConfig 的 rime/ 顶层新增文件/目录后，重新运行本脚本即可补建链接
 # （已有文件内容更新不需要重跑，submodule 更新后自动生效）。
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DATA_DIR="$REPO_ROOT/app/data/rime/myrime"
+DATA_DIR="$REPO_ROOT/app/data/rime/myrime/rime"
 SHARED_DIR="$REPO_ROOT/app/src/main/assets/shared"
 
-# 非 Rime 运行时文件，不建链接；opencc 由构建任务 installOpenCCData 合并拷贝，不能软链
-EXCLUDE_PATTERN='^(\.git|\.gitignore|\.gitattributes|\.release-it\.json|deploy\.sh|deploy\.ps1|deploy-yuanshu\.py|LICENSE|README\.md|CLAUDE\.md|CHANGELOG\.md|recipe\.yaml|opencc|yuanshu-skin|docs|__pycache__)$'
+# opencc 由构建任务 installOpenCCData 合并拷贝，不能软链；排除可能产生的构建产物
+EXCLUDE_PATTERN='^(opencc|build)$'
 
 if [ ! -d "$DATA_DIR" ]; then
     echo "找不到 $DATA_DIR，请先执行 git submodule update --init app/data/rime/myrime" >&2
@@ -41,8 +41,8 @@ for entry in "$DATA_DIR"/* "$DATA_DIR"/.[!.]*; do
     if [[ "$name" =~ $EXCLUDE_PATTERN ]]; then
         continue
     fi
-    ln -sfn "../../../../data/rime/myrime/$name" "$SHARED_DIR/$name"
+    ln -sfn "../../../../data/rime/myrime/rime/$name" "$SHARED_DIR/$name"
     count=$((count + 1))
 done
 
-echo "已在 $SHARED_DIR 下建立 $count 个指向 app/data/rime/myrime 的符号链接"
+echo "已在 $SHARED_DIR 下建立 $count 个指向 app/data/rime/myrime/rime 的符号链接"
