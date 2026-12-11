@@ -45,6 +45,7 @@ constructor(
     }
 
     var scaleMode = Mode.None
+    var centerSingleGlyphVertically = false
 
     private lateinit var text: CharSequence
 
@@ -203,9 +204,14 @@ constructor(
             textScaleX = 1.0f
             textScaleY = 1.0f
         }
-        val fontHeight = (fontMetrics.descent - fontMetrics.ascent) * textScaleY
-        val fontOffsetY = fontMetrics.ascent * textScaleY
-        translateY = (contentHeight.toFloat() - fontHeight) / 2.0f - fontOffsetY + paddingTop
+        if (centerSingleGlyphVertically && Character.codePointCount(text, 0, text.length) == 1) {
+            val glyphCenterY = (textBounds.top + textBounds.bottom) / 2.0f * textScaleY
+            translateY = contentHeight.toFloat() / 2.0f - glyphCenterY + paddingTop
+        } else {
+            val fontHeight = (fontMetrics.descent - fontMetrics.ascent) * textScaleY
+            val fontOffsetY = fontMetrics.ascent * textScaleY
+            translateY = (contentHeight.toFloat() - fontHeight) / 2.0f - fontOffsetY + paddingTop
+        }
     }
 
     private fun calculateTranslateX(

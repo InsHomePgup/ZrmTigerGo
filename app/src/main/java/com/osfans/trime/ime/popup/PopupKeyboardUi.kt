@@ -71,7 +71,14 @@ class PopupKeyboardUi(
 
         val textView = view(::AutoScaleTextView) {
             scaleMode = AutoScaleTextView.Mode.Proportional
-            textSize = theme.generalStyle.popupTextSize
+            centerSingleGlyphVertically = true
+            gravity = gravityCenter
+            textSize = if (Character.codePointCount(text, 0, text.length) > 1) {
+                theme.generalStyle.popupTextSize * 0.7f
+            } else {
+                theme.generalStyle.popupTextSize
+            }
+            setPadding(ctx.dp(4), ctx.dp(4), ctx.dp(4), ctx.dp(4))
             setTextColor(ColorManager.getColor("popup_text_color"))
             typeface = FontManager.getTypeface("POPUP_FONT")
         }
@@ -81,7 +88,7 @@ class PopupKeyboardUi(
         override val root = frameLayout {
             add(
                 textView,
-                lParams {
+                lParams(matchParent, matchParent) {
                     gravity = gravityCenter
                 },
             )
@@ -111,13 +118,16 @@ class PopupKeyboardUi(
         }
     }
 
+    private val containerPadding = ctx.dp(4)
+
     private val inactiveBackground = GradientDrawable().apply {
-        cornerRadius = radius
+        cornerRadius = radius + ctx.dp(2)
         setColor(ColorManager.getColor("popup_back_color"))
+        setStroke(maxOf(1, ctx.dp(1) / 2), ColorManager.getColor("border_color"))
     }
 
     private val focusBackground = GradientDrawable().apply {
-        cornerRadius = radius
+        cornerRadius = (radius - ctx.dp(2)).coerceAtLeast(ctx.dp(4).toFloat())
         setColor(ColorManager.getColor("hilited_popup_back_color"))
     }
 
@@ -166,8 +176,8 @@ class PopupKeyboardUi(
      * Applying only `1.` parts of both X and Y offset, the origin should transform from `o` to `p`.
      * `2.` parts of both offset transform it from `p` to `c`.
      */
-    override val offsetX = ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn)
-    override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1))
+    override val offsetX = ((triggerBounds.width() - keyWidth) / 2) - (keyWidth * focusColumn) - containerPadding
+    override val offsetY = (triggerBounds.height() - popupHeight) - (keyHeight * (rowCount - 1)) - containerPadding
 
     private val columnOrder = createColumnOrder(columnCount, focusColumn)
 
@@ -215,7 +225,8 @@ class PopupKeyboardUi(
     override val root = verticalLayout root@{
         background = inactiveBackground
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        elevation = dp(2f)
+        elevation = dp(6f)
+        setPadding(containerPadding, containerPadding, containerPadding, containerPadding)
         // add rows in reverse order, because newly added view shows at bottom
         for (i in rowCount - 1 downTo 0) {
             val order = keyOrders[i]
@@ -257,10 +268,12 @@ class PopupKeyboardUi(
     }
 
     override fun onChangeFocus(x: Float, y: Float): Boolean {
+        val contentX = x - containerPadding
+        val contentY = y - containerPadding
         // move to next row when gesture moves above 30% from bottom of current row
-        var newRow = rowCount - (y / keyHeight - 0.2).roundToInt()
+        var newRow = rowCount - (contentY / keyHeight - 0.2).roundToInt()
         // move to next column when gesture moves out of current column
-        var newColumn = floor(x / keyWidth).toInt()
+        var newColumn = floor(contentX / keyWidth).toInt()
         // retain focus when gesture moves between ±2 rows/columns of range
         if (newRow < -2 || newRow > rowCount + 1 || newColumn < -2 || newColumn > columnCount + 1) {
             onDismissSelf(this)

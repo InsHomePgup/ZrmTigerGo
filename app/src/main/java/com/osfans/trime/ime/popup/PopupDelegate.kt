@@ -98,8 +98,8 @@ class PopupDelegate {
                 v,
                 lParams(popupWidth, popupHeight) {
                     // align popup bottom with key border bottom
-                    topMargin = bounds.bottom - popupHeight - popupBottomMargin
-                    leftMargin = (bounds.left + bounds.right - popupWidth) / 2
+                    topMargin = bounds.bottom - popupHeight - popupBottomMargin - rootBounds.top
+                    leftMargin = (bounds.left + bounds.right - popupWidth) / 2 - rootBounds.left
                 },
             )
         }
@@ -110,8 +110,12 @@ class PopupDelegate {
     }
 
     private fun showKeyboard(viewId: Int, keys: List<String>, bounds: Rect) {
-        // clear popup preview text         OR create empty popup preview
-        showingEntryUi[viewId]?.setText("") ?: showPopup(viewId, "", bounds)
+        // clear popup preview text OR create empty popup preview only when a stem below the popup row exists
+        showingEntryUi[viewId]?.setText("") ?: run {
+            if (popupHeight > popupKeyHeight) {
+                showPopup(viewId, "", bounds)
+            }
+        }
         reallyShowKeyboard(viewId, keys, bounds)
     }
 
@@ -126,8 +130,8 @@ class PopupDelegate {
             popupRadius,
             popupWidth,
             popupKeyHeight,
-            // position popup keyboard higher, because of [^1]
-            popupHeight + popupBottomMargin,
+            // position popup keyboard higher, because of [^1]; also ensure it stays above the trigger key after keyboard resize
+            maxOf(popupHeight + popupBottomMargin, bounds.height() + popupKeyHeight + context.dp(6)),
             keys,
             labels,
         )
