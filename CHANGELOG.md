@@ -1,5 +1,11 @@
 # 更新日志
 
+## [1.2.1](https://github.com/InsHomePgup/ZrmTigerGo/compare/v1.2.0...v1.2.1) (2026-12-29)
+
+### 修复
+
+* 修复长按符号菜单位置与文字溢出并同步最新 myrime 配置 ([8e68c1b](https://github.com/InsHomePgup/ZrmTigerGo/commit/8e68c1b2327dd205544e5bcc2c9fd1ee520fc8e8))
+
 ## [1.2.0](https://github.com/InsHomePgup/ZrmTigerGo/compare/v1.1.0...v1.2.0) (2026-11-30)
 
 ### 新功能
