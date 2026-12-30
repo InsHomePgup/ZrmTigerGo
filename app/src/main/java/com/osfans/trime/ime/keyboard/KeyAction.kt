@@ -6,7 +6,6 @@ package com.osfans.trime.ime.keyboard
 
 import android.view.KeyEvent
 import com.osfans.trime.daemon.RimeDaemon
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.ime.enums.Keycode
 import com.osfans.trime.util.virtualKeyCharacterMap
@@ -64,9 +63,6 @@ class KeyAction(
     private var preview: String? = null
     private var states: List<String> = listOf()
 
-    private val hookShiftNum by AppPrefs.defaultInstance().keyboard.hookShiftNum
-    private val hookShiftSymbol by AppPrefs.defaultInstance().keyboard.hookShiftSymbol
-
     private val rime get() = RimeDaemon.getFirstSessionOrNull()!!
 
     // 获取空格键的schemaName，处理初始化时可能为空的情况
@@ -97,12 +93,10 @@ class KeyAction(
         if (keyboard.isOnlyShiftOn) {
             val asciiMode = rime.run { statusCached }.isAsciiMode
             val composing = rime.run { statusCached }.isComposing
-            if (!hookShiftNum && !composing && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+            if (!composing && code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
                 return adjustCase(shiftLabel, keyboard)
             }
-            if (!hookShiftSymbol &&
-                // TODO: 判断中英模式仅能正确处理已配置映射的符号，对于未配置映射的符号，即使在中文模式下也能上屏 Shift 切换的符号。
-                asciiMode &&
+            if (asciiMode &&
                 (
                     code in KeyEvent.KEYCODE_GRAVE..KeyEvent.KEYCODE_SLASH ||
                         code == KeyEvent.KEYCODE_COMMA ||

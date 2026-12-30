@@ -6,6 +6,7 @@
 package com.osfans.trime
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.res.Configuration
@@ -13,18 +14,16 @@ import android.os.Process
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import androidx.preference.PreferenceManager
 import com.osfans.trime.data.db.ClipboardHelper
 import com.osfans.trime.data.db.CollectionHelper
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.receiver.RimeIntentReceiver
+import com.osfans.trime.ui.common.AppAppearanceHelper
 import com.osfans.trime.ui.main.LogActivity
 import com.osfans.trime.util.isNightMode
-import com.osfans.trime.worker.BackgroundSyncWork
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import timber.log.Timber
 import kotlin.system.exitProcess
@@ -61,7 +60,7 @@ class TrimeApplication : Application() {
         if (!BuildConfig.DEBUG) {
             Thread.setDefaultUncaughtExceptionHandler { _, e ->
                 val crashTime = System.currentTimeMillis()
-                val sharedPrefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+                val sharedPrefs = applicationContext.defaultPrefs()
                 val lastCrashTimePrefKey = "last_crash_time"
                 val lastCrashTime = sharedPrefs.getLong(lastCrashTimePrefKey, -1L)
                 sharedPrefs.edit(commit = true) {
@@ -127,8 +126,10 @@ class TrimeApplication : Application() {
                     },
                 )
             }
-            val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(applicationContext)
+            val sharedPreferences = applicationContext.defaultPrefs()
             val appPrefs = AppPrefs.initDefault(sharedPreferences)
+            AppAppearanceHelper.applyNightMode(appPrefs.appearance.uiMode.getValue())
+            AppAppearanceHelper.initLanguage(this, appPrefs.appearance)
             // record last pid for crash logs
             appPrefs.internal.pid.apply {
                 val currentPid = Process.myPid()
@@ -139,7 +140,6 @@ class TrimeApplication : Application() {
             ClipboardHelper.init(applicationContext)
             CollectionHelper.init(applicationContext)
             registerBroadcastReceiver()
-            startWorkManager()
         } catch (e: Exception) {
             e.fillInStackTrace()
             return
@@ -155,11 +155,7 @@ class TrimeApplication : Application() {
         }
     }
 
-    private fun startWorkManager() {
-        coroutineScope.launch {
-            BackgroundSyncWork.start(applicationContext)
-        }
-    }
+    private fun Context.defaultPrefs() = getSharedPreferences("${packageName}_preferences", Context.MODE_PRIVATE)
 
     companion object {
         private var instance: TrimeApplication? = null

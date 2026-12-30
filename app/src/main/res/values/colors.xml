@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <!--
-SPDX-FileCopyrightText: 2015 - 2024 Rime community
+SPDX-FileCopyrightText: 2015 - 2026 Rime community
 
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <resources>
+    <!-- 日志配色 -->
     <color name="red_A700">#D50000</color>
     <color name="red_400">#EF5350</color>
     <color name="yellow_500">#FFEB3B</color>
@@ -15,11 +16,26 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <color name="grey_400">#BDBDBD</color>
     <color name="grey_700">#616161</color>
 
-    <!-- 本色彩方案取自 Rime 官网（https://rime.im） -->
-    <color name="colorPrimary">#37393C</color> <!-- 浅主题色 -->
-    <color name="colorPrimaryDark">#2D2F30</color> <!-- 深主题色 -->
-    <color name="colorAccent">#009BD1</color>  <!-- 浅强调色 -->
-    <color name="colorAccentDark">#317086</color> <!-- 深强调色 -->
+    <!-- 新版极简纯色配色体系（浅色，对齐 MyRime） -->
+    <color name="appBackground">#F2F2F7</color>
+    <color name="cardSurface">#FFFFFF</color>
+    <color name="cardSurfacePressed">#E5E5EA</color>
+    <color name="dividerColor">#E5E5EA</color>
 
-    <color name="toolbarForegroundColor">#FFFFFF</color>  <!-- 工具栏前景色 -->
+    <color name="colorPrimary">#F2F2F7</color>
+    <color name="colorPrimaryDark">#F2F2F7</color>
+    <color name="colorAccent">#007AFF</color>
+    <color name="accentColor">#007AFF</color>
+    <color name="accentTintBg">#1A007AFF</color>
+    <color name="successColor">#34C759</color>
+    <color name="successTintBg">#1A34C759</color>
+    <color name="warningColor">#FF9500</color>
+    <color name="warningTintBg">#1AFF9500</color>
+
+    <color name="textPrimary">#1C1C1E</color>
+    <color name="textSecondary">#6E6E73</color>
+    <color name="textTertiary">#8E8E93</color>
+    <color name="segmentBg">#E5E5EA</color>
+    <color name="segmentSelectedBg">#FFFFFF</color>
+    <color name="toolbarForegroundColor">#1C1C1E</color>
 </resources>

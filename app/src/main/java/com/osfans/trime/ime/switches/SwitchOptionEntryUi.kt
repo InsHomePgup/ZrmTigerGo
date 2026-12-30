@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import com.osfans.trime.data.theme.ColorManager
+import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.ime.core.AutoScaleTextView
 import com.osfans.trime.ime.keyboard.GestureFrame
@@ -59,12 +60,12 @@ class SwitchOptionEntryUi(
     val textIcon =
         view(::AutoScaleTextView) {
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20f)
-            // keep original typeface, apply textStyle only
+            val baseTypeface = FontManager.getTypeface("key_font")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 // 600 = Semi Bold, 700 = Bold which is too heavy
-                typeface = Typeface.create(typeface, 600, false)
+                typeface = Typeface.create(baseTypeface, 600, false)
             } else {
-                setTypeface(typeface, Typeface.BOLD)
+                typeface = Typeface.create(baseTypeface, Typeface.BOLD)
             }
         }
 
@@ -72,6 +73,7 @@ class SwitchOptionEntryUi(
         textView {
             textSize = 12f
             gravity = gravityCenter
+            typeface = FontManager.getTypeface("key_font")
             setTextColor(ColorManager.getColor("key_text_color"))
         }
 

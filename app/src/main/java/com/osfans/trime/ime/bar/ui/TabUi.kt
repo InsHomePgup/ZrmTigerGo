@@ -11,6 +11,7 @@ import android.view.View
 import androidx.core.view.isVisible
 import com.osfans.trime.R
 import com.osfans.trime.data.theme.ColorManager
+import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.data.theme.Theme
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.after
@@ -43,12 +44,12 @@ class TabUi(
         backButton = if (backButtonConfig != null) {
             ToolButton(ctx, backButtonConfig)
         } else {
-            ToolButton(ctx, R.drawable.ic_baseline_arrow_back_24)
+            ToolButton(ctx, R.drawable.ic_kb_arrow_back)
         }
     }
 
     private val titleText = textView {
-        typeface = Typeface.defaultFromStyle(Typeface.BOLD)
+        typeface = Typeface.create(FontManager.getTypeface("candidate_font"), Typeface.BOLD)
         gravity = gravityVerticalCenter
         textSize = theme.generalStyle.candidateTextSize
         setTextColor(ColorManager.getColor("key_text_color"))

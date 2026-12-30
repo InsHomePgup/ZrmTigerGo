@@ -25,7 +25,6 @@ import com.osfans.trime.ime.core.InputView
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
 import com.osfans.trime.ime.window.BoardWindow
-import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
 import kotlinx.coroutines.launch
 import org.kodein.di.instance
@@ -47,38 +46,28 @@ class SwitchOptionWindow :
 
     private val vibratePref = AppPrefs.defaultInstance().keyboard.vibrateOnKeyPress
 
-    // 每次刷新列表时重建，振动开关的文字要反映当前状态
+    // 顶部 4 列正好排满一行：方案 / 调整高度 / 振动开关 / 更新配置
     private val staticEntries: Array<SwitchOptionEntry.Static>
         get() = arrayOf(
             SwitchOptionEntry.Static(
-                context.getString(R.string.theme),
-                R.drawable.ic_baseline_color_lens_24,
-                SwitchOptionEntry.Static.Type.ThemeList,
-            ),
-            SwitchOptionEntry.Static(
                 context.getString(R.string.schemata),
-                R.drawable.ic_round_view_list_24,
+                R.drawable.ic_kb_schema,
                 SwitchOptionEntry.Static.Type.SchemaList,
             ),
             SwitchOptionEntry.Static(
-                context.getString(R.string.update_config),
-                R.drawable.ic_baseline_sync_24,
-                SwitchOptionEntry.Static.Type.UpdateConfig,
-            ),
-            SwitchOptionEntry.Static(
-                context.getString(R.string.virtual_keyboard),
-                R.drawable.ic_baseline_keyboard_24,
-                SwitchOptionEntry.Static.Type.Keyboard,
-            ),
-            SwitchOptionEntry.Static(
                 context.getString(R.string.keyboard_resize),
-                R.drawable.ic_baseline_height_24,
+                R.drawable.ic_kb_resize,
                 SwitchOptionEntry.Static.Type.ResizeKeyboard,
             ),
             SwitchOptionEntry.Static(
                 context.getString(if (vibratePref.getValue()) R.string.key_vibration_on else R.string.key_vibration_off),
-                R.drawable.ic_baseline_vibration_24,
+                R.drawable.ic_kb_vibrate,
                 SwitchOptionEntry.Static.Type.Vibration,
+            ),
+            SwitchOptionEntry.Static(
+                context.getString(R.string.update_config),
+                R.drawable.ic_kb_refresh,
+                SwitchOptionEntry.Static.Type.UpdateConfig,
             ),
         )
 
@@ -130,16 +119,10 @@ class SwitchOptionWindow :
                                 Toast.makeText(service, R.string.done, Toast.LENGTH_SHORT).show()
                             }
                         }
-                        SwitchOptionEntry.Static.Type.Keyboard -> AppUtils.launchMainToKeyboard(context)
                         SwitchOptionEntry.Static.Type.ResizeKeyboard -> inputView.enterKeyboardResizeMode()
                         SwitchOptionEntry.Static.Type.Vibration -> {
                             vibratePref.setValue(!vibratePref.getValue())
                             updateSchemaOptionEntries()
-                        }
-                        SwitchOptionEntry.Static.Type.ThemeList -> showDialog { r ->
-                            ThemePickerDialog.build(service.lifecycleScope, context) {
-                                r.commitComposition()
-                            }
                         }
                     }
                     is SwitchOptionEntry.Custom -> {
@@ -202,7 +185,7 @@ class SwitchOptionWindow :
     override fun onCreateView() = view
 
     private val settingsButton by lazy {
-        ToolButton(context, R.drawable.ic_baseline_settings_24).apply {
+        ToolButton(context, R.drawable.ic_kb_settings).apply {
             setOnClickListener { AppUtils.launchMainActivity(context) }
         }
     }

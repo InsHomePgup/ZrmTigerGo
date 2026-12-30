@@ -8,8 +8,13 @@ import android.graphics.Typeface
 import android.graphics.fonts.Font
 import android.graphics.fonts.FontFamily
 import android.os.Build
+import androidx.annotation.FontRes
 import androidx.annotation.RequiresApi
+import androidx.core.content.res.ResourcesCompat
+import com.osfans.trime.R
 import com.osfans.trime.data.base.DataManager
+import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.util.appContext
 import timber.log.Timber
 import java.io.File
 
@@ -37,6 +42,42 @@ object FontManager {
         private set
     private val typefaceCache = mutableMapOf<String, Typeface>()
     private val fontFamilyCache = mutableMapOf<String, FontFamily>()
+    private val presetTypefaceCache = mutableMapOf<AppPrefs.Appearance.KeyboardFont, Typeface>()
+
+    fun clearTypefaceCache() {
+        typefaceCache.clear()
+    }
+
+    @FontRes
+    private fun presetFontRes(preset: AppPrefs.Appearance.KeyboardFont): Int? = when (preset) {
+        AppPrefs.Appearance.KeyboardFont.SYSTEM -> null
+        AppPrefs.Appearance.KeyboardFont.MISANS -> R.font.misans_regular
+        AppPrefs.Appearance.KeyboardFont.LXGW_WENKAI -> R.font.lxgw_wenkai_lite_regular
+        AppPrefs.Appearance.KeyboardFont.SOURCE_HAN_SERIF -> R.font.source_han_serif_cn_regular
+    }
+
+    fun getPresetTypeface(preset: AppPrefs.Appearance.KeyboardFont): Typeface {
+        val resId = presetFontRes(preset) ?: return Typeface.DEFAULT
+        synchronized(presetTypefaceCache) {
+            presetTypefaceCache[preset]?.let { return it }
+            val loaded =
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val font = Font.Builder(appContext.resources, resId).build()
+                        val family = FontFamily.Builder(font).build()
+                        Typeface.CustomFallbackBuilder(family)
+                            .setSystemFallback("sans-serif")
+                            .build()
+                    } else {
+                        ResourcesCompat.getFont(appContext, resId) ?: Typeface.DEFAULT
+                    }
+                }.onFailure { e ->
+                    Timber.w(e, "Failed to load preset font $preset")
+                }.getOrDefault(Typeface.DEFAULT)
+            presetTypefaceCache[preset] = loaded
+            return loaded
+        }
+    }
 
     fun resetCache(theme: Theme) {
         typefaceCache.clear()
@@ -48,6 +89,11 @@ object FontManager {
 
     @JvmStatic
     fun getTypeface(key: String): Typeface {
+        val preset = AppPrefs.defaultInstance().appearance.keyboardFont.getValue()
+        if (preset != AppPrefs.Appearance.KeyboardFont.SYSTEM) {
+            return getPresetTypeface(preset)
+        }
+        if (!::theme.isInitialized) return Typeface.DEFAULT
         if (typefaceCache.containsKey(key)) {
             return typefaceCache[key]!!
         }

@@ -333,14 +333,14 @@ open class GestureFrame(context: Context) : FrameLayout(context) {
     }
 
     companion object {
-        private val swipeTravel by AppPrefs.defaultInstance().keyboard.swipeTravel
-        private val swipeVelocity by AppPrefs.defaultInstance().keyboard.swipeVelocity
-        private val longPressTimeout by AppPrefs.defaultInstance().keyboard.longPressTimeout
-        private val repeatInterval by AppPrefs.defaultInstance().keyboard.repeatInterval
-        private val doubleTapTimeout by AppPrefs.defaultInstance().keyboard.doubleTapTimeout
-        private val slideStepSize by AppPrefs.defaultInstance().keyboard.slideStepSize
+        private const val swipeTravel = 60
+        private const val swipeVelocity = 0
+        private const val longPressTimeout = 300
+        private const val repeatInterval = 30
+        private const val doubleTapTimeout = 300
+        private const val slideStepSize = 24
         private val vibrateOnKeyPress by AppPrefs.defaultInstance().keyboard.vibrateOnKeyPress
-        private val vibrateOnKeyRelease by AppPrefs.defaultInstance().keyboard.vibrateOnKeyRelease
-        private val vibrateOnKeyRepeat by AppPrefs.defaultInstance().keyboard.vibrateOnKeyRepeat
+        private const val vibrateOnKeyRelease = false
+        private const val vibrateOnKeyRepeat = false
     }
 }

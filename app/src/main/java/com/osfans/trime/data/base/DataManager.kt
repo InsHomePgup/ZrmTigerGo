@@ -6,8 +6,6 @@ package com.osfans.trime.data.base
 
 import android.content.res.AssetManager
 import android.os.Build
-import android.os.Environment
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.util.FileUtils
 import com.osfans.trime.util.ResourceUtils
 import com.osfans.trime.util.appContext
@@ -55,17 +53,20 @@ object DataManager {
         .use { it.readText() }
         .let { deserializeDataChecksums(it) }
 
-    private val prefs by lazy { AppPrefs.defaultInstance() }
+    private val baseExternalDir: File
+        get() = appContext.getExternalFilesDir(null) ?: appContext.filesDir
 
-    val defaultDataDir = File(Environment.getExternalStorageDirectory(), "rime")
+    val sharedDataDir: File
+        get() = File(baseExternalDir, "shared").also { it.mkdirs() }
 
-    val sharedDataDir = File(appContext.getExternalFilesDir(null), "shared").also { it.mkdirs() }
+    val userDataDir: File
+        get() = File(baseExternalDir, "user").also { it.mkdirs() }
 
-    val userDataDir
-        get() = File(prefs.profile.userDataDir.getValue()).also { it.mkdirs() }
+    val prebuiltDataDir: File
+        get() = File(sharedDataDir, "build")
 
-    val prebuiltDataDir = File(sharedDataDir, "build")
-    val stagingDir get() = File(userDataDir, "build")
+    val stagingDir: File
+        get() = File(userDataDir, "build")
 
     /**
      * Return the absolute path of the compiled config file

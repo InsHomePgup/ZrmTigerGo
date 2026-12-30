@@ -66,7 +66,7 @@ class AlwaysUi(
 
     val inlineSuggestionsUi = InlineSuggestionsUi(ctx)
 
-    val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_baseline_arrow_drop_down_24)
+    val hideKeyboardButton = ToolButton(ctx, R.drawable.ic_kb_hide)
     private val rightMostButton =
         ViewAnimator(ctx).apply {
             add(hideKeyboardButton, lParams(matchParent, matchParent))
@@ -75,7 +75,7 @@ class AlwaysUi(
 
     private val leftMostButton = toolButton(
         theme.toolBar.primaryButton,
-        R.drawable.ic_baseline_more_horiz_24,
+        R.drawable.ic_kb_menu,
     )
 
     private val animator =

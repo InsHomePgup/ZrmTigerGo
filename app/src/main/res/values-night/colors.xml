@@ -1,12 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <!--
-SPDX-FileCopyrightText: 2015 - 2024 Rime community
+SPDX-FileCopyrightText: 2015 - 2026 Rime community
 
 SPDX-License-Identifier: GPL-3.0-or-later
 -->
 
 <resources>
-    <color name="colorAccent">#0A7CB2</color>
-    <color name="colorAccentDark">#28566d</color>
+    <!-- 新版极简纯色配色体系（深色，对齐 MyRime） -->
+    <color name="appBackground">#000000</color>
+    <color name="cardSurface">#1C1C1E</color>
+    <color name="cardSurfacePressed">#2C2C2E</color>
+    <color name="dividerColor">#2C2C2E</color>
+
+    <color name="colorPrimary">#000000</color>
+    <color name="colorPrimaryDark">#000000</color>
+    <color name="colorAccent">#0A84FF</color>
+    <color name="accentColor">#0A84FF</color>
+    <color name="accentTintBg">#260A84FF</color>
+    <color name="successColor">#30D158</color>
+    <color name="successTintBg">#2630D158</color>
+    <color name="warningColor">#FF9F0A</color>
+    <color name="warningTintBg">#26FF9F0A</color>
+
+    <color name="textPrimary">#F5F5F7</color>
+    <color name="textSecondary">#98989D</color>
+    <color name="textTertiary">#636366</color>
+    <color name="segmentBg">#2C2C2E</color>
+    <color name="segmentSelectedBg">#3A3A3C</color>
+    <color name="toolbarForegroundColor">#F5F5F7</color>
 </resources>

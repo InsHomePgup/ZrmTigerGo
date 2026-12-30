@@ -11,14 +11,11 @@ import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.view.isVisible
-import com.mikepenz.iconics.IconicsDrawable
-import com.mikepenz.iconics.utils.sizeDp
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.ime.core.AutoScaleTextView
-import com.osfans.trime.ime.keyboard.isIconFont
-import com.osfans.trime.ime.keyboard.toIconName
+import com.osfans.trime.ime.keyboard.KeyboardIcons
 import splitties.dimensions.dp
 import splitties.views.dsl.constraintlayout.centerHorizontally
 import splitties.views.dsl.constraintlayout.constraintLayout
@@ -70,10 +67,15 @@ class PopupEntryUi(override val ctx: Context, private val theme: Theme, keyHeigh
     }
 
     fun setText(text: String) {
-        if (text.isIconFont) {
+        val iconRes = KeyboardIcons.resolveKeyLabel(text)
+        if (iconRes != null) {
+            val iconSize = ctx.dp(theme.generalStyle.popupTextSize.toInt())
+            imageView.layoutParams = imageView.layoutParams?.apply {
+                width = iconSize
+                height = iconSize
+            }
             imageView.setImageDrawable(
-                IconicsDrawable(ctx, text.toIconName()).apply {
-                    sizeDp = theme.generalStyle.popupTextSize.toInt()
+                KeyboardIcons.loadDrawable(ctx, iconRes)?.apply {
                     colorFilter = PorterDuffColorFilter(ColorManager.getColor("popup_text_color"), PorterDuff.Mode.SRC_IN)
                 },
             )

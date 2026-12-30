@@ -135,7 +135,9 @@ object RimeDaemon {
                 .Builder(appContext, CHANNEL_ID)
                 .setContentTitle(appContext.getString(R.string.rime_daemon))
         builder.buildAction()
-        builder.build().let { notificationManager.notify(id, it) }
+        runCatching {
+            builder.build().let { notificationManager.notify(id, it) }
+        }
     }
 
     /**

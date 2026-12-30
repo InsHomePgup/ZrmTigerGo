@@ -12,13 +12,13 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.KeyEvent
-import com.mikepenz.iconics.IconicsDrawable
-import com.mikepenz.iconics.utils.sizeDp
+import androidx.annotation.DrawableRes
+import com.osfans.trime.R
 import com.osfans.trime.daemon.RimeDaemon
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.ime.core.TrimeInputMethodService
@@ -45,9 +45,7 @@ class KeyView(
 
     private val rime get() = RimeDaemon.getFirstSessionOrNull()!!
 
-    private val hookShiftArrow: Boolean by lazy {
-        AppPrefs.defaultInstance().keyboard.hookShiftArrow.getValue()
-    }
+    private val hookShiftArrow: Boolean = true
 
     private val deletedTextBuffer = ArrayDeque<String>()
 
@@ -87,8 +85,8 @@ class KeyView(
         textAlign = Paint.Align.CENTER
     }
 
-    private var cachedIcon: IconicsDrawable? = null
-    private var cachedIconName: String? = null
+    private var cachedIcon: Drawable? = null
+    private var cachedIconResId: Int = 0
 
     private val cachedLocation = intArrayOf(0, 0)
     private val cachedBounds = Rect()
@@ -358,15 +356,17 @@ class KeyView(
 
     private fun drawLabel(canvas: Canvas, label: String) {
         val textColor = key.getTextColor()
-        // 图标按普通字号画（标签名本身很长，不能按「多字标签」缩小）
-        val textSize = sp(
-            key.keyTextSize.takeIf { it > 0 }
-                ?: if (label.length > 1 && !label.isIconFont) keyboardView.keyLongTextSize else keyboardView.keyTextSize,
-        )
+        val iconRes = resolveKeyIconRes(label)
 
-        if (label.isIconFont) {
-            drawIcon(canvas, shiftStateIcon(label), textSize.toInt(), textColor, key.keyTextOffsetX, key.keyTextOffsetY)
+        if (iconRes != null) {
+            val iconSize = (sp(key.keyTextSize.takeIf { it > 0 } ?: keyboardView.keyTextSize) * 1.14f).toInt()
+            drawIcon(canvas, iconRes, iconSize, textColor, key.keyTextOffsetX, key.keyTextOffsetY)
         } else {
+            // 图标按普通字号画（标签名本身很长，不能按「多字标签」缩小）
+            val textSize = sp(
+                key.keyTextSize.takeIf { it > 0 }
+                    ?: if (label.length > 1 && !label.isIconFont) keyboardView.keyLongTextSize else keyboardView.keyTextSize,
+            )
             textPaint.apply {
                 color = textColor
                 this.textSize = textSize
@@ -398,19 +398,22 @@ class KeyView(
         return advance / 2f - (glyphBounds.left + glyphBounds.right) / 2f
     }
 
-    /** Shift 键按状态换图标：未按 → 空心箭头，一次性大写 → 实心箭头，锁定 → 大写锁定 */
-    private fun shiftStateIcon(label: String): String {
-        if (label != SHIFT_ICON_OFF) return label
-        return when {
-            key.isOn -> SHIFT_ICON_LOCKED
-            keyboard.isShifted -> SHIFT_ICON_ON
-            else -> label
+    /** Shift 键按状态换矢量图标：未按 → 空心箭头，一次性大写 → 实心箭头，锁定 → 大写锁定 */
+    @DrawableRes
+    private fun resolveKeyIconRes(label: String): Int? {
+        if (label == "⇧" || label == SHIFT_ICON_OFF) {
+            return when {
+                key.isOn -> R.drawable.ic_kb_shift_lock
+                keyboard.isShifted -> R.drawable.ic_kb_shift_on
+                else -> R.drawable.ic_kb_shift
+            }
         }
+        return KeyboardIcons.resolveKeyLabel(label)
     }
 
     private fun drawIcon(
         canvas: Canvas,
-        iconName: String,
+        @DrawableRes iconRes: Int,
         size: Int,
         color: Int,
         offsetX: Float = 0f,
@@ -419,16 +422,13 @@ class KeyView(
     ) {
         val halfSize = size / 2
 
-        val cmdName = iconName.toIconName()
-        val icon = if (cachedIconName == cmdName) {
+        val icon = if (cachedIconResId == iconRes && cachedIcon != null) {
             cachedIcon!!
         } else {
-            IconicsDrawable(context, cmdName).apply {
-                sizeDp = size
-            }.also {
+            KeyboardIcons.loadDrawable(context, iconRes)?.also {
                 cachedIcon = it
-                cachedIconName = cmdName
-            }
+                cachedIconResId = iconRes
+            } ?: return
         }
 
         icon.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN)
@@ -463,8 +463,9 @@ class KeyView(
         val offsetX = if (isTop) key.keySymbolOffsetX else key.keyHintOffsetX
         val offsetY = if (isTop) key.keySymbolOffsetY else key.keyHintOffsetY
 
-        if (text.isIconFont) {
-            drawIcon(canvas, text, textSize.toInt(), textColor, offsetX, offsetY, isTop)
+        val symbolIconRes = if (text.isIconFont) KeyboardIcons.resolveIconTag(text) else null
+        if (symbolIconRes != null) {
+            drawIcon(canvas, symbolIconRes, textSize.toInt(), textColor, offsetX, offsetY, isTop)
         } else {
             symbolPaint.apply {
                 color = textColor
@@ -499,9 +500,7 @@ class KeyView(
         private const val KEY_PREVIEW_ENABLED = false
 
         private const val SHIFT_ICON_OFF = "ic@arrow_up_bold_outline"
-        private const val SHIFT_ICON_ON = "ic@arrow_up_bold"
-        private const val SHIFT_ICON_LOCKED = "ic@apple_keyboard_caps"
 
-        private val doubleTapTimeout by AppPrefs.defaultInstance().keyboard.doubleTapTimeout
+        private const val doubleTapTimeout = 300
     }
 }

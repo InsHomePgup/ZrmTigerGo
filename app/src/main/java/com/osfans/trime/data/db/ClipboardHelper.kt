@@ -14,8 +14,6 @@ import androidx.room.withTransaction
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.util.WeakHashSet
-import com.osfans.trime.util.matchesAny
-import com.osfans.trime.util.removeRegexSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -72,22 +70,6 @@ object ClipboardHelper :
     @Keep
     private val limitListener = PreferenceDelegate.OnChangeListener<Int> { _, _ ->
         launch { removeOutdated() }
-    }
-
-    private val compareRules: Set<Regex> by lazy {
-        val rules by clipPref.clipboardCompareRules
-        rules
-            .split('\n')
-            .map { Regex(it.trim()) }
-            .toSet()
-    }
-
-    private val outputRules: Set<Regex> by lazy {
-        val rules by clipPref.clipboardOutputRules
-        rules
-            .split('\n')
-            .map { Regex(it) }
-            .toSet()
     }
 
     var lastBean: DatabaseBean? = null
@@ -174,11 +156,6 @@ object ClipboardHelper :
             mutex.withLock {
                 val bean = DatabaseBean.fromClipData(clip) ?: return@withLock
                 if (bean.text.isNullOrBlank()) return@withLock
-                if (bean.text.matchesAny(outputRules) ||
-                    bean.text.removeRegexSet(compareRules).isEmpty()
-                ) {
-                    return@withLock
-                }
                 try {
                     clbDao.find(bean.text)?.let {
                         updateLastBean(it.copy(time = bean.time))

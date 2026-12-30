@@ -19,7 +19,6 @@ import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyboardWindow
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.symbol.LiquidWindow
 import com.osfans.trime.ime.window.BoardWindowManager
 import org.kodein.di.DI
 import org.kodein.di.allInstances
@@ -48,7 +47,6 @@ class InputDependencyManager(
         bindSingleton { InputBarDelegate() }
         bindSingleton { CompactCandidateDelegate() }
         bindSingleton { KeyboardWindow() }
-        bindSingleton { LiquidWindow() }
     }
 
     val di = DI {

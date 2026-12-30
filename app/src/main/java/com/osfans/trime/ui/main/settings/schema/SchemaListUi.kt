@@ -6,12 +6,13 @@
 package com.osfans.trime.ui.main.settings.schema
 
 import android.annotation.SuppressLint
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedDispatcher
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
@@ -189,7 +190,7 @@ class SchemaListUi(
 
     override val root =
         coordinatorLayout {
-            backgroundColor = styledColor(android.R.attr.colorBackground)
+            backgroundColor = ContextCompat.getColor(ctx, R.color.appBackground)
             add(
                 list,
                 defaultLParams {

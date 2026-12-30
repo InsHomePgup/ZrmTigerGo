@@ -15,14 +15,13 @@ import android.graphics.drawable.shapes.OvalShape
 import android.widget.ImageView
 import androidx.annotation.ColorInt
 import androidx.annotation.DrawableRes
-import com.mikepenz.iconics.IconicsDrawable
-import com.mikepenz.iconics.utils.sizeDp
 import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.data.theme.KeyActionManager
 import com.osfans.trime.data.theme.model.ToolBar
 import com.osfans.trime.ime.keyboard.GestureFrame
+import com.osfans.trime.ime.keyboard.KeyboardIcons
 import com.osfans.trime.ime.keyboard.KeyboardSwitcher
 import splitties.dimensions.dp
 import splitties.views.dsl.core.add
@@ -31,7 +30,6 @@ import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.textView
 import splitties.views.dsl.core.wrapContent
 import splitties.views.gravityCenter
-import splitties.views.imageDrawable
 import splitties.views.imageResource
 import splitties.views.padding
 
@@ -109,10 +107,11 @@ class ToolButton : GestureFrame {
         removeAllViews()
 
         when (type) {
-            ContentType.ICON -> text?.let {
-                image.imageDrawable = IconicsDrawable(context, it).apply {
-                    sizeDp = foreground.fontSize.toInt()
-                }
+            ContentType.ICON, ContentType.ICON_ONLY -> {
+                icon?.let { image.imageResource = it }
+                val iconSize = dp(TOOLBAR_ICON_SIZE_DP)
+                image.padding = 0
+                add(image, lParams(iconSize, iconSize, gravityCenter))
             }
             ContentType.TEXT -> {
                 text?.let { label.text = it }
@@ -121,13 +120,11 @@ class ToolButton : GestureFrame {
                 label.typeface = FontManager.getTypeface("toolbar_font")
                 add(label, lParams(wrapContent, wrapContent, gravityCenter))
             }
-            ContentType.LOCAL_IMAGE -> drawable?.let { image.setImageDrawable(it) }
-            ContentType.ICON_ONLY -> icon?.let { image.imageResource = it }
-        }
-
-        if (type != ContentType.TEXT) {
-            image.padding = dp(foreground.padding)
-            add(image, lParams(wrapContent, wrapContent, gravityCenter))
+            ContentType.LOCAL_IMAGE -> {
+                drawable?.let { image.setImageDrawable(it) }
+                image.padding = dp(foreground.padding)
+                add(image, lParams(wrapContent, wrapContent, gravityCenter))
+            }
         }
 
         applyColors()
@@ -179,15 +176,15 @@ class ToolButton : GestureFrame {
     private fun setupFromConfig() {
         val style = getActiveStyle()
 
+        val iconRes = KeyboardIcons.resolveToolbarButton(style, config.action)
         when {
+            iconRes != null -> setupContent(ContentType.ICON, icon = iconRes)
             style.matches(IMAGE_PATTERN) -> {
                 ColorManager.getDrawable(style)?.let { setupContent(ContentType.LOCAL_IMAGE, drawable = it) }
                     ?: setupFallbackContent(config)
             }
             style.isNotEmpty() -> {
-                val type = if (style.startsWith("ic@")) ContentType.ICON else ContentType.TEXT
-                val text = if (style.startsWith("ic@")) style.replace("ic@", "cmd_") else style
-                setupContent(type, text = text)
+                setupContent(ContentType.TEXT, text = style)
             }
             else -> setupFallbackContent(config)
         }
@@ -223,6 +220,7 @@ class ToolButton : GestureFrame {
     }
 
     companion object {
+        private const val TOOLBAR_ICON_SIZE_DP = 22
         private val IMAGE_PATTERN = ".*\\.(png|jpg|gif|webp)$".toRegex()
 
         fun getContentType(style: String): ContentType = when {

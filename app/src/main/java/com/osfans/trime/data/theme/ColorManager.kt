@@ -15,10 +15,13 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.NinePatchDrawable
 import androidx.annotation.ColorInt
+import androidx.annotation.Keep
 import androidx.collection.LruCache
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.math.MathUtils
 import com.osfans.trime.data.base.DataManager
+import com.osfans.trime.data.prefs.AppPrefs
+import com.osfans.trime.data.prefs.PreferenceDelegate
 import com.osfans.trime.data.theme.model.ColorScheme
 import com.osfans.trime.util.ColorUtils
 import com.osfans.trime.util.NinePatchBitmapFactory
@@ -28,12 +31,18 @@ import timber.log.Timber
 
 object ColorManager {
     private lateinit var theme: Theme
-    private val prefs = ThemeManager.prefs
-    private var normalModeColor by prefs.normalModeColor
-    private val followSystemDayNight by prefs.followSystemDayNight
+    private val uiModePref = AppPrefs.defaultInstance().appearance.uiMode
     private val backgroundFolder get() = theme.generalStyle.backgroundFolder
 
     private var isNightMode = false
+
+    @Keep
+    private val onUiModeChange =
+        PreferenceDelegate.OnChangeListener<AppPrefs.Appearance.UiMode> { _, _ ->
+            if (::theme.isInitialized) {
+                activeColorScheme = evaluateActiveColorScheme()
+            }
+        }
 
     private lateinit var _activeColorScheme: ColorScheme
 
@@ -87,7 +96,6 @@ object ColorManager {
             "candidate_background" to "back_color",
             "keyboard_back_color" to "border_color",
             "keyboard_background" to "keyboard_back_color",
-            "liquid_keyboard_background" to "keyboard_back_color",
             "text_back_color" to "back_color",
             "long_text_color" to "key_text_color",
             "long_text_back_color" to "key_back_color",
@@ -117,6 +125,7 @@ object ColorManager {
 
     fun init(configuration: Configuration) {
         isNightMode = configuration.isNightMode()
+        uiModePref.registerOnChangeListener(onUiModeChange)
         activeColorScheme = evaluateActiveColorScheme()
 
         val maxMemory = Runtime.getRuntime().maxMemory() / 1024
@@ -132,34 +141,15 @@ object ColorManager {
 
     fun onSystemNightModeChange(isNight: Boolean) {
         isNightMode = isNight
-        activeColorScheme = evaluateActiveColorScheme()
+        if (::theme.isInitialized) {
+            activeColorScheme = evaluateActiveColorScheme()
+        }
     }
 
-    private fun evaluateActiveColorScheme(): ColorScheme = when {
-        followSystemDayNight -> {
-            val defaultModeScheme = if (isNightMode) darkModeColorScheme else lightModeColorScheme
-
-            fun resolveScheme(id: String?) = id?.let { colorScheme(it) } ?: defaultModeScheme
-
-            colorScheme(normalModeColor)?.let { userScheme ->
-                val lightSchemeId = userScheme.colors["light_scheme"]
-                val darkSchemeId = userScheme.colors["dark_scheme"]
-
-                when {
-                    lightSchemeId != null && darkSchemeId != null ->
-                        // 如果两者都指定了，根据当前模式选择对应的配色
-                        resolveScheme(if (isNightMode) darkSchemeId else lightSchemeId)
-                    lightSchemeId != null ->
-                        // 如果只指定了light_scheme，说明是暗色方案
-                        if (isNightMode) userScheme else resolveScheme(lightSchemeId)
-                    darkSchemeId != null ->
-                        // 如果只指定了dark_scheme，说明是亮色方案
-                        if (isNightMode) resolveScheme(darkSchemeId) else userScheme
-                    else -> defaultModeScheme
-                }
-            } ?: defaultModeScheme
-        }
-        else -> colorScheme(normalModeColor)
+    private fun evaluateActiveColorScheme(): ColorScheme = when (uiModePref.getValue()) {
+        AppPrefs.Appearance.UiMode.AUTO -> if (isNightMode) darkModeColorScheme else lightModeColorScheme
+        AppPrefs.Appearance.UiMode.LIGHT -> lightModeColorScheme
+        AppPrefs.Appearance.UiMode.DARK -> darkModeColorScheme
     } ?: colorScheme("default") ?: theme.colorSchemes.first()
 
     /** 每次切换主题后，都要调用此函数，初始化配色 */
@@ -170,11 +160,6 @@ object ColorManager {
         lightModeColorScheme = defaultScheme.colors["light_scheme"]?.let { colorScheme(it) }
         darkModeColorScheme = defaultScheme.colors["dark_scheme"]?.let { colorScheme(it) }
         activeColorScheme = evaluateActiveColorScheme()
-    }
-
-    fun setColorScheme(scheme: ColorScheme) {
-        activeColorScheme = scheme
-        normalModeColor = scheme.id
     }
 
     @ColorInt

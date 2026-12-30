@@ -10,7 +10,6 @@ import android.app.Dialog
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.RectF
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +22,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InlineSuggestionsRequest
@@ -43,17 +41,11 @@ import com.osfans.trime.daemon.RimeDaemon
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.prefs.PreferenceDelegate
-import com.osfans.trime.data.prefs.PreferenceDelegateProvider
 import com.osfans.trime.data.theme.ColorManager
+import com.osfans.trime.data.theme.FontManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
-import com.osfans.trime.ime.composition.CandidatesView
-import com.osfans.trime.ime.keyboard.InputFeedbackManager
 import com.osfans.trime.receiver.RimeIntentReceiver
-import com.osfans.trime.util.any
-import com.osfans.trime.util.findSectionFrom
-import com.osfans.trime.util.forceShowSelf
-import com.osfans.trime.util.monitorCursorAnchor
 import com.osfans.trime.util.styledFloat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -62,7 +54,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import splitties.bitflags.hasFlag
-import splitties.systemservices.clipboardManager
 import splitties.systemservices.inputMethodManager
 import timber.log.Timber
 
@@ -77,17 +68,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private lateinit var contentView: FrameLayout
     private lateinit var lastKnownConfig: Configuration
     private var inputView: InputView? = null
-    private var candidatesView: CandidatesView? = null
     private val navBarManager = NavigationBarManager()
-    private val inputDeviceManager = InputDeviceManager { useVirtualKeyboard, useCandidatesView ->
-        postRimeJob {
-            setCandidatePagingMode(useCandidatesView)
-        }
-        currentInputConnection?.monitorCursorAnchor(useCandidatesView)
-        window.window?.let {
-            navBarManager.evaluate(it, useVirtualKeyboard)
-        }
-    }
     private val rimeIntentReceiver = RimeIntentReceiver()
 
     private var lastCommittedText: String = ""
@@ -96,17 +77,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     private var cursorUpdateIndex = 0
 
-    private val recreateInputViewPrefs: Array<PreferenceDelegate<*>> = arrayOf(
-        prefs.keyboard.hideInputBar,
-        prefs.advanced.ignoreSystemGestureInsets,
-    )
-
-    @Keep
-    private val recreateInputViewListener =
-        PreferenceDelegate.OnChangeListener<Any> { _, _ ->
-            replaceInputView(ThemeManager.activeTheme)
-        }
-
     @Keep
     private val keyboardHeightScaleListener =
         PreferenceDelegate.OnChangeListener<Int> { _, _ ->
@@ -114,9 +84,24 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
 
     @Keep
-    private val recreateCandidatesViewListener =
-        PreferenceDelegateProvider.OnChangeListener {
-            replaceCandidateView(ThemeManager.activeTheme)
+    private val appLanguageListener =
+        PreferenceDelegate.OnChangeListener<AppPrefs.Appearance.AppLanguage> { _, _ ->
+            if (ThemeManager.isInitialized) {
+                ContextCompat.getMainExecutor(this).execute {
+                    replaceInputViews(ThemeManager.activeTheme)
+                }
+            }
+        }
+
+    @Keep
+    private val keyboardFontListener =
+        PreferenceDelegate.OnChangeListener<AppPrefs.Appearance.KeyboardFont> { _, _ ->
+            FontManager.clearTypefaceCache()
+            if (ThemeManager.isInitialized) {
+                ContextCompat.getMainExecutor(this).execute {
+                    replaceInputViews(ThemeManager.activeTheme)
+                }
+            }
         }
 
     @Keep
@@ -153,7 +138,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     private suspend fun updateRimeOption(api: RimeApi) {
         try {
-            api.setRuntimeOption("soft_cursor", prefs.keyboard.useSoftCursor.getValue()) // 軟光標
+            api.setRuntimeOption("soft_cursor", true)
         } catch (e: Exception) {
             Timber.e(e)
         }
@@ -186,13 +171,10 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 handleRimeMessage(it)
             }
         }
-        recreateInputViewPrefs.forEach {
-            it.registerOnChangeListener(recreateInputViewListener)
-        }
         prefs.keyboard.keyboardHeightScale.registerOnChangeListener(keyboardHeightScaleListener)
         prefs.keyboard.keyboardHeightScaleLand.registerOnChangeListener(keyboardHeightScaleListener)
-        prefs.candidates.registerOnChangeListener(recreateCandidatesViewListener)
-        InputFeedbackManager.init(this)
+        prefs.appearance.appLanguage.registerOnChangeListener(appLanguageListener)
+        prefs.appearance.keyboardFont.registerOnChangeListener(keyboardFontListener)
         registerReceiver()
         super.onCreate()
         Timber.d("onCreate")
@@ -285,7 +267,7 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
                 }
             is RimeMessage.DeployMessage -> {
                 if (it.data == RimeMessage.DeployMessage.State.Success) {
-                    ThemeManager.selectTheme(ThemeManager.prefs.selectedTheme.getValue())
+                    ThemeManager.reloadTheme()
                 }
             }
             else -> {}
@@ -294,37 +276,24 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
 
     private fun replaceInputView(theme: Theme): InputView {
         val newInputView = InputView(this, rime, theme)
+        newInputView.handleMessages = true
         setInputView(newInputView)
-        inputDeviceManager.setInputView(newInputView)
         inputView = newInputView
         return newInputView
     }
 
-    private fun replaceCandidateView(theme: Theme): CandidatesView {
-        val newCandidatesView = CandidatesView(this, rime, theme)
-        contentView.removeView(candidatesView)
-        contentView.addView(newCandidatesView)
-        inputDeviceManager.setCandidatesView(newCandidatesView)
-        candidatesView = newCandidatesView
-        return newCandidatesView
-    }
-
     private fun replaceInputViews(theme: Theme) {
-        navBarManager.evaluate(window.window!!, inputDeviceManager.useVirtualKeyboard)
+        navBarManager.evaluate(window.window!!)
         replaceInputView(theme)
-        replaceCandidateView(theme)
         inputView?.updateEnterKeyLabel(currentInputEditorInfo)
     }
 
     override fun onDestroy() {
-        InputFeedbackManager.destroy()
         inputView = null
-        recreateInputViewPrefs.forEach {
-            it.unregisterOnChangeListener(recreateInputViewListener)
-        }
         prefs.keyboard.keyboardHeightScale.unregisterOnChangeListener(keyboardHeightScaleListener)
         prefs.keyboard.keyboardHeightScaleLand.unregisterOnChangeListener(keyboardHeightScaleListener)
-        prefs.candidates.unregisterOnChangeListener(recreateCandidatesViewListener)
+        prefs.appearance.appLanguage.unregisterOnChangeListener(appLanguageListener)
+        prefs.appearance.keyboardFont.unregisterOnChangeListener(keyboardFontListener)
         ThemeManager.removeOnChangedListener(onThemeChangeListener)
         ColorManager.removeOnChangedListener(onColorChangeListener)
         super.onDestroy()
@@ -368,68 +337,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             super.onConfigurationChanged(newConfig)
         }
         lastKnownConfig.setTo(newConfig)
-    }
-
-    private val contentSize = floatArrayOf(0f, 0f)
-    private val decorLocation = floatArrayOf(0f, 0f)
-    private val decorLocationInt = intArrayOf(0, 0)
-    private var decorLocationUpdated = false
-
-    private fun updateDecorLocation() {
-        contentSize[0] = contentView.width.toFloat()
-        contentSize[1] =
-            if (inputDeviceManager.useVirtualKeyboard) {
-                inputViewLocation[1].toFloat()
-            } else {
-                contentView.height.toFloat()
-            }
-        decorView.getLocationOnScreen(decorLocationInt)
-        decorLocation[0] = decorLocationInt[0].toFloat()
-        decorLocation[1] = decorLocationInt[1].toFloat()
-        // contentSize and decorLocation can be completely wrong,
-        // when measuring right after the very first onStartInputView() of an IMS' lifecycle
-        if (contentSize[0] > 0 && contentSize[1] > 0) {
-            decorLocationUpdated = true
-        }
-    }
-
-    private val anchorPosition = RectF()
-
-    private fun workaroundNullCursorAnchorInfo() {
-        anchorPosition.set(0f, contentSize[1], 0f, contentSize[1])
-        candidatesView?.updateCursorAnchor(anchorPosition, contentSize)
-    }
-
-    override fun onUpdateCursorAnchorInfo(info: CursorAnchorInfo) {
-        val bounds = info.getCharacterBounds(0)
-        // update anchorPosition
-        if (bounds == null) {
-            // composing is disabled in target app or trime settings
-            // use the position of the insertion marker instead
-            anchorPosition.top = info.insertionMarkerTop
-            anchorPosition.left = info.insertionMarkerHorizontal
-            anchorPosition.bottom = info.insertionMarkerBottom
-            anchorPosition.right = info.insertionMarkerHorizontal
-        } else {
-            // for different writing system (e.g. right to left languages),
-            // we have to calculate the correct RectF
-            val horizontal = if (candidatesView?.layoutDirection == View.LAYOUT_DIRECTION_RTL) bounds.right else bounds.left
-            anchorPosition.top = bounds.top
-            anchorPosition.left = horizontal
-            anchorPosition.bottom = bounds.bottom
-            anchorPosition.right = horizontal
-        }
-        if (!decorLocationUpdated) {
-            updateDecorLocation()
-        }
-        if (anchorPosition.any(Float::isNaN)) {
-            workaroundNullCursorAnchorInfo()
-            return
-        }
-        info.matrix.mapRect(anchorPosition)
-        val (dX, dY) = decorLocation
-        anchorPosition.offset(-dX, -dY)
-        candidatesView?.updateCursorAnchor(anchorPosition, contentSize)
     }
 
     override fun onUpdateSelection(
@@ -482,29 +389,16 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     private val inputViewLocation = intArrayOf(0, 0)
 
     override fun onComputeInsets(outInsets: Insets) {
-        if (inputDeviceManager.useVirtualKeyboard) {
-            inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
-            outInsets.apply {
-                contentTopInsets = inputViewLocation[1]
-                visibleTopInsets = inputViewLocation[1]
-                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
-            }
-        } else {
-            val n = decorView.findViewById<View>(android.R.id.navigationBarBackground)?.height ?: 0
-            val h = decorView.height - n
-            outInsets.apply {
-                contentTopInsets = h
-                visibleTopInsets = h
-                touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
-            }
+        inputView?.keyboardView?.getLocationInWindow(inputViewLocation)
+        outInsets.apply {
+            contentTopInsets = inputViewLocation[1]
+            visibleTopInsets = inputViewLocation[1]
+            touchableInsets = Insets.TOUCHABLE_INSETS_VISIBLE
         }
     }
 
-    // always show InputView since we delegate CandidatesView's visibility to it
     @SuppressLint("MissingSuperCall")
     override fun onEvaluateInputViewShown() = true
-
-    fun superEvaluateInputViewShown() = super.onEvaluateInputViewShown()
 
     override fun onCreateInputView(): View? {
         Timber.d("onCreateInputView")
@@ -554,59 +448,37 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
     }
 
-    private val inlineSuggestions by prefs.general.inlineSuggestions
+    private val inlineSuggestions by prefs.keyboard.inlineSuggestions
 
     @RequiresApi(Build.VERSION_CODES.R)
     override fun onCreateInlineSuggestionsRequest(uiExtras: Bundle): InlineSuggestionsRequest? {
-        if (!inlineSuggestions || !inputDeviceManager.useVirtualKeyboard) return null
+        if (!inlineSuggestions) return null
         return InlineSuggestions.createRequest(this)
     }
 
     @SuppressLint("NewApi")
-    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean {
-        if (!inputDeviceManager.useVirtualKeyboard) return false
-        return inputView?.handleInlineSuggestions(response) == true
-    }
+    override fun onInlineSuggestionsResponse(response: InlineSuggestionsResponse): Boolean = inputView?.handleInlineSuggestions(response) == true
 
     override fun onStartInputView(
         attribute: EditorInfo,
         restarting: Boolean,
     ) {
         Timber.d("onStartInputView: restarting=$restarting")
-        InputFeedbackManager.startInput()
         postRimeJob {
             updateRimeOption(this)
         }
-        val (useVirtualKeyboard, useCandidatesView) =
-            inputDeviceManager.evaluateOnStartInputView(attribute, this)
-        if (useVirtualKeyboard) {
-            inputView?.startInput(attribute, restarting)
-        }
-        if (useCandidatesView) {
-            if (currentInputConnection?.monitorCursorAnchor() != true) {
-                if (!decorLocationUpdated) {
-                    updateDecorLocation()
-                }
-                workaroundNullCursorAnchorInfo()
-            }
-        }
+        inputView?.startInput(attribute, restarting)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         // 调整高度时收起键盘：放弃本次调整
         inputView?.exitKeyboardResizeMode(false)
-        decorLocationUpdated = false
-        inputDeviceManager.onFinishInputView()
-        currentInputConnection?.apply {
-            finishComposingText()
-            monitorCursorAnchor(false)
-        }
+        currentInputConnection?.finishComposingText()
         composingText = ""
         postRimeJob {
             clearComposition()
         }
-        InputFeedbackManager.finishInput()
     }
 
     fun commitText(text: String) {
@@ -620,7 +492,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
         }
         lastCommittedText = text
         composingText = ""
-        InputFeedbackManager.textCommitSpeak(text)
     }
 
     /**
@@ -758,32 +629,12 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
     override fun onKeyDown(
         keyCode: Int,
         event: KeyEvent,
-    ): Boolean {
-        if (inputDeviceManager.evaluateOnKeyDown(event, this)) {
-            decorLocationUpdated = false
-            forceShowSelf()
-        }
-        return forwardKeyEvent(event) || super.onKeyDown(keyCode, event)
-    }
+    ): Boolean = forwardKeyEvent(event) || super.onKeyDown(keyCode, event)
 
     override fun onKeyUp(
         keyCode: Int,
         event: KeyEvent,
     ): Boolean = forwardKeyEvent(event) || super.onKeyUp(keyCode, event)
-
-    // Added in API level 14, deprecated in 29
-    // it's needed because editors still use it even on API 36
-    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
-    override fun onViewClicked(focusChanged: Boolean) {
-        super.onViewClicked(focusChanged)
-        inputDeviceManager.evaluateOnViewClicked(this)
-    }
-
-    @RequiresApi(34)
-    override fun onUpdateEditorToolType(toolType: Int) {
-        super.onUpdateEditorToolType(toolType)
-        inputDeviceManager.evaluateOnUpdateEditorToolType(toolType, this)
-    }
 
     fun switchToPrevIme() {
         try {
@@ -819,119 +670,6 @@ open class TrimeInputMethodService : LifecycleInputMethodService() {
             val cs = ic.getSelectedText(0)
             if (cs == null) ic.performContextMenuAction(android.R.id.selectAll)
             return ic.performContextMenuAction(android.R.id.shareText)
-        }
-        return false
-    }
-
-    /** 編輯操作 */
-    fun hookKeyboard(
-        code: Int,
-        mask: Int,
-    ): Boolean {
-        val ic = currentInputConnection ?: return false
-        // 没按下 Ctrl 键
-        if (mask != KeyEvent.META_CTRL_ON) {
-            return false
-        }
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (prefs.keyboard.hookCtrlZY.getValue()) {
-                when (code) {
-                    KeyEvent.KEYCODE_Y -> return ic.performContextMenuAction(android.R.id.redo)
-                    KeyEvent.KEYCODE_Z -> return ic.performContextMenuAction(android.R.id.undo)
-                }
-            }
-        }
-
-        when (code) {
-            KeyEvent.KEYCODE_A -> {
-                // 全选
-                return if (prefs.keyboard.hookCtrlA.getValue()) {
-                    ic.performContextMenuAction(android.R.id.selectAll)
-                } else {
-                    false
-                }
-            }
-
-            KeyEvent.KEYCODE_X -> {
-                // 剪切
-                if (prefs.keyboard.hookCtrlCV.getValue()) {
-                    val etr = ExtractedTextRequest()
-                    etr.token = 0
-                    val et = ic.getExtractedText(etr, 0)
-                    if (et != null) {
-                        if (et.selectionStart != et.selectionEnd) return ic.performContextMenuAction(android.R.id.cut)
-                    }
-                }
-                Timber.w("hookKeyboard cut fail")
-                return false
-            }
-
-            KeyEvent.KEYCODE_C -> {
-                // 复制
-                if (prefs.keyboard.hookCtrlCV.getValue()) {
-                    val etr = ExtractedTextRequest()
-                    etr.token = 0
-                    val et = ic.getExtractedText(etr, 0)
-                    if (et != null) {
-                        if (et.selectionStart != et.selectionEnd) {
-                            ic.performContextMenuAction(android.R.id.copy).also { result ->
-                                if (result) {
-                                    clearTextSelection()
-                                }
-                                return result
-                            }
-                        }
-                    }
-                }
-                Timber.w("hookKeyboard copy fail")
-                return false
-            }
-
-            KeyEvent.KEYCODE_V -> {
-                // 粘贴
-                if (prefs.keyboard.hookCtrlCV.getValue()) {
-                    val etr = ExtractedTextRequest()
-                    etr.token = 0
-                    val et = ic.getExtractedText(etr, 0)
-                    if (et == null) {
-                        Timber.d("hookKeyboard paste, et == null, try commitText")
-                        val clipboardText = clipboardManager.primaryClip?.getItemAt(0)?.coerceToText(this)
-                        if (ic.commitText(clipboardText, 1)) {
-                            return true
-                        }
-                    } else if (ic.performContextMenuAction(android.R.id.paste)) {
-                        return true
-                    }
-                    Timber.w("hookKeyboard paste fail")
-                }
-                return false
-            }
-
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (prefs.keyboard.hookCtrlLR.getValue()) {
-                    val etr = ExtractedTextRequest()
-                    etr.token = 0
-                    val et = ic.getExtractedText(etr, 0)
-                    if (et != null) {
-                        val moveTo = et.text.findSectionFrom(et.startOffset + et.selectionEnd)
-                        ic.setSelection(moveTo, moveTo)
-                        return true
-                    }
-                }
-            }
-
-            KeyEvent.KEYCODE_DPAD_LEFT ->
-                if (prefs.keyboard.hookCtrlLR.getValue()) {
-                    val etr = ExtractedTextRequest()
-                    etr.token = 0
-                    val et = ic.getExtractedText(etr, 0)
-                    if (et != null) {
-                        val moveTo = et.text.findSectionFrom(et.startOffset + et.selectionStart, true)
-                        ic.setSelection(moveTo, moveTo)
-                        return true
-                    }
-                }
         }
         return false
     }

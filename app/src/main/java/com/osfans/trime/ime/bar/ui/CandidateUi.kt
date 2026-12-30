@@ -24,7 +24,7 @@ class CandidateUi(
     private val compatView: View,
 ) : Ui {
     val unrollButton =
-        ToolButton(ctx, R.drawable.ic_baseline_expand_more_24).apply {
+        ToolButton(ctx, R.drawable.ic_kb_chevron_down).apply {
             visibility = View.INVISIBLE
         }
 

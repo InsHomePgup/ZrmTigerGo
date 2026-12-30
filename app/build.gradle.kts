@@ -12,7 +12,6 @@ plugins {
     id("com.osfans.trime.data-checksums")
     id("com.osfans.trime.native-cache-hash")
     id("com.osfans.trime.opencc-data")
-    alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.kotlin.parcelize)
@@ -131,20 +130,6 @@ kotlin {
     }
 }
 
-aboutLibraries {
-    collect {
-        configPath.set(file("licenses").takeIf { it.exists() })
-        fetchRemoteLicense.set(false)
-        fetchRemoteFunding.set(false)
-        includePlatform.set(false)
-    }
-    export {
-        excludeFields.set(
-            setOf("generated", "developers", "organization", "scm", "funding", "content"),
-        )
-    }
-}
-
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -168,18 +153,15 @@ dependencies {
     implementation(libs.androidx.navigation.fragment)
     implementation(libs.androidx.navigation.ui)
     implementation(libs.androidx.paging.runtime.ktx)
-    implementation(libs.androidx.preference)
     implementation(libs.androidx.recyclerview)
     ksp(libs.androidx.room.compiler)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.room.paging)
     implementation(libs.androidx.viewpager2)
-    implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.flexbox)
     implementation(libs.bravh)
     implementation(libs.timber)
-    implementation(libs.xxpermissions)
     implementation(libs.kodein.di)
     implementation(libs.snakeyaml)
     implementation(libs.splitties.bitflags)
@@ -189,11 +171,6 @@ dependencies {
     implementation(libs.splitties.views.dsl.coordinatorlayout)
     implementation(libs.splitties.views.dsl.recyclerview)
     implementation(libs.splitties.views.recyclerview)
-    implementation(libs.aboutlibraries.core)
-    implementation(libs.iconics.core)
-    implementation(libs.community.material.typeface) {
-        artifact { type = "aar" }
-    }
 
     // Testing
     testImplementation(libs.junit)

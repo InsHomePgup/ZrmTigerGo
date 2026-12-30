@@ -10,7 +10,6 @@ import android.graphics.Point
 import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowInsets
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.model.TextKeyboard
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
@@ -128,12 +127,7 @@ class Keyboard(
     var lastAsciiMode: Boolean = asciiMode
 
     val landscapeKeyboard: String? = selfConfig?.landscapeKeyboard
-    private val preferredSplitPercent by AppPrefs.defaultInstance().keyboard.splitSpacePercent
-    private val landscapePercent =
-        intArrayOf(
-            selfConfig?.landscapeSplitPercent ?: 0,
-            preferredSplitPercent,
-        ).firstOrNull { it > 0 } ?: 0
+    private val landscapePercent = selfConfig?.landscapeSplitPercent ?: 0
 
     // Variables for pre-computing nearest keys.
     private val labelTransform = selfConfig?.labelTransform ?: TextKeyboard.LabelTransform.NONE
@@ -159,7 +153,7 @@ class Keyboard(
     var rowCount: Int = 0
         private set
 
-    private val expandKeypressArea: Boolean by AppPrefs.defaultInstance().keyboard.expandKeypressArea
+    private val expandKeypressArea: Boolean = true
 
     init {
 

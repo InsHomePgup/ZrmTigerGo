@@ -20,6 +20,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -85,15 +86,15 @@ constructor(
                 addState(
                     intArrayOf(android.R.attr.state_selected),
                     GradientDrawable().apply {
-                        setColor(styledColor(android.R.attr.colorControlHighlight))
-                        cornerRadius = dp(6f)
+                        setColor(ContextCompat.getColor(ctx, R.color.accentTintBg))
+                        cornerRadius = dp(10f)
                     },
                 )
                 addState(
                     intArrayOf(),
                     GradientDrawable().apply {
-                        setStroke(dp(1), styledColor(android.R.attr.colorControlNormal))
-                        cornerRadius = dp(6f)
+                        setStroke(dp(1), ContextCompat.getColor(ctx, R.color.dividerColor))
+                        cornerRadius = dp(10f)
                     },
                 )
             }
@@ -102,10 +103,11 @@ constructor(
             isClickable = true
             isFocusable = true
             textSize = 13f
-            setPaddingDp(8, 4, 8, 4)
+            setPaddingDp(8, 6, 8, 6)
             setText(option.label)
+            setTextColor(ContextCompat.getColor(ctx, R.color.textPrimary))
             val imageDrawable = ctx.drawable(option.icon)!!.apply {
-                setTintList(textColors)
+                setTint(ContextCompat.getColor(ctx, R.color.textPrimary))
             }
             setCompoundDrawablesRelativeWithIntrinsicBounds(imageDrawable, null, null, null)
 
@@ -116,7 +118,9 @@ constructor(
 
         fun setActive(active: Boolean) {
             root.isSelected = active
-            TextViewCompat.setCompoundDrawableTintList(root, root.textColors)
+            val color = ContextCompat.getColor(ctx, if (active) R.color.accentColor else R.color.textSecondary)
+            root.setTextColor(color)
+            TextViewCompat.setCompoundDrawableTintList(root, android.content.res.ColorStateList.valueOf(color))
         }
     }
 
@@ -193,15 +197,15 @@ constructor(
             addState(
                 intArrayOf(android.R.attr.state_focused),
                 GradientDrawable().apply {
-                    setStroke(dp(2), styledColor(android.R.attr.colorAccent))
-                    cornerRadius = dp(6f)
+                    setStroke(dp(2), ContextCompat.getColor(context, R.color.accentColor))
+                    cornerRadius = dp(10f)
                 },
             )
             addState(
                 intArrayOf(),
                 GradientDrawable().apply {
-                    setStroke(dp(1), styledColor(android.R.attr.colorControlNormal))
-                    cornerRadius = dp(6f)
+                    setStroke(dp(1), ContextCompat.getColor(context, R.color.dividerColor))
+                    cornerRadius = dp(10f)
                 },
             )
         }
@@ -268,13 +272,13 @@ constructor(
     }
 
     init {
-        elevation = dp(4f)
+        elevation = dp(8f)
         orientation = VERTICAL
-        setPadding(dp(12))
+        setPadding(dp(16))
         background = GradientDrawable().apply {
-            val r = dp(8f)
+            val r = dp(20f)
             cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
-            setColor(styledColor(android.R.attr.colorBackground))
+            setColor(ContextCompat.getColor(context, R.color.cardSurface))
         }
         add(
             header,

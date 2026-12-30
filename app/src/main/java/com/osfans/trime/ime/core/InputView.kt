@@ -13,20 +13,14 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.ImageView
 import androidx.annotation.RequiresApi
-import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
-import com.osfans.trime.core.CompositionProto
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeSession
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.ime.bar.InputBarDelegate
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcaster
-import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
 import com.osfans.trime.ime.composition.PreeditDelegate
 import com.osfans.trime.ime.dependency.InputDependencyManager
 import com.osfans.trime.ime.keyboard.KeyboardPrefs
@@ -35,8 +29,9 @@ import com.osfans.trime.ime.keyboard.KeyboardPrefs.keyboardHeightScalePref
 import com.osfans.trime.ime.keyboard.KeyboardResizeOverlay
 import com.osfans.trime.ime.keyboard.KeyboardWindow
 import com.osfans.trime.ime.popup.PopupDelegate
-import com.osfans.trime.ime.symbol.LiquidWindow
 import com.osfans.trime.ime.window.BoardWindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.updateLayoutParams
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.kodein.di.instance
@@ -102,9 +97,6 @@ class InputView(
     private val windowManager: BoardWindowManager by di.instance()
     private val inputBar: InputBarDelegate by di.instance()
     private val keyboardWindow: KeyboardWindow by di.instance()
-    private val liquidWindow: LiquidWindow by di.instance()
-
-    private val candidatesMode by AppPrefs.defaultInstance().candidates.mode
 
     private val keyboardSidePadding = theme.generalStyle.keyboardPadding
     private val keyboardSidePaddingLandscape = theme.generalStyle.keyboardPaddingLand
@@ -147,7 +139,6 @@ class InputView(
         inputDepMgr.start()
 
         windowManager.cacheResidentWindow(keyboardWindow, createView = true)
-        windowManager.cacheResidentWindow(liquidWindow)
         // show KeyboardWindow by default
         windowManager.attachWindow(KeyboardWindow)
 
@@ -348,32 +339,15 @@ class InputView(
 
             is RimeMessage.OptionMessage -> {
                 broadcaster.onRimeOptionUpdated(it.data)
-
-                if (it.data.option == "_liquid_keyboard") {
-                    ContextCompat.getMainExecutor(service).execute {
-                        windowManager.attachWindow(LiquidWindow)
-                        liquidWindow.setDataByIndex(0)
-                    }
-                }
             }
             is RimeMessage.CompositionMessage -> {
-                val data = if (candidatesMode == PopupCandidatesMode.ALWAYS_SHOW) {
-                    CompositionProto()
-                } else {
-                    it.data
-                }
-                broadcaster.onCompositionUpdate(data)
+                broadcaster.onCompositionUpdate(it.data)
             }
             is RimeMessage.CandidateMenuMessage -> {
                 broadcaster.onCandidateMenuUpdate(it.data)
             }
             is RimeMessage.CandidateListMessage -> {
-                val data = if (candidatesMode == PopupCandidatesMode.ALWAYS_SHOW) {
-                    RimeMessage.CandidateListMessage.Data()
-                } else {
-                    it.data
-                }
-                broadcaster.onCandidateListUpdate(data)
+                broadcaster.onCandidateListUpdate(it.data)
             }
             else -> {}
         }

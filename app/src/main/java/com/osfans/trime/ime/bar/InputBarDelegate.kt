@@ -68,11 +68,9 @@ class InputBarDelegate : InputBroadcastReceiver {
 
     private val prefs = AppPrefs.defaultInstance()
 
-    private val hideQuickBar by prefs.keyboard.hideInputBar
-
     private val clipboardSuggestion by prefs.clipboard.clipboardSuggestion
 
-    private val clipboardSuggestionTimeout by prefs.clipboard.clipboardSuggestionTimeout
+    private val clipboardSuggestionTimeout = 20L
 
     private var clipboardTimeoutJob: Job? = null
 
@@ -125,10 +123,10 @@ class InputBarDelegate : InputBroadcastReceiver {
 
     private val alwaysUi: AlwaysUi by lazy {
         AlwaysUi(context, theme) { action ->
-            if (action.isNotEmpty()) {
-                commonKeyboardActionListener.listener.onAction(KeyActionManager.getAction(action))
-            } else {
+            if (action.isEmpty() || action == "Menu") {
                 windowManager.attachWindow(SwitchOptionWindow())
+            } else {
+                commonKeyboardActionListener.listener.onAction(KeyActionManager.getAction(action))
             }
         }.apply {
             hideKeyboardButton.apply {
@@ -200,14 +198,14 @@ class InputBarDelegate : InputBroadcastReceiver {
         candidateUi.unrollButton.setOnClickListener {
             windowManager.attachWindow(FlexboxUnrolledCandidateWindow())
         }
-        candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_more_24)
+        candidateUi.unrollButton.setIcon(R.drawable.ic_kb_chevron_down)
     }
 
     private fun setUnrollButtonToDetach() {
         candidateUi.unrollButton.setOnClickListener {
             windowManager.attachWindow(KeyboardWindow)
         }
-        candidateUi.unrollButton.setIcon(R.drawable.ic_baseline_expand_less_24)
+        candidateUi.unrollButton.setIcon(R.drawable.ic_kb_chevron_up)
     }
 
     private fun setUnrollButtonEnabled(enabled: Boolean) {
@@ -244,12 +242,7 @@ class InputBarDelegate : InputBroadcastReceiver {
 
     val view by lazy {
         ViewAnimator(context).apply {
-            visibility =
-                if (hideQuickBar) {
-                    View.GONE
-                } else {
-                    View.VISIBLE
-                }
+            visibility = View.VISIBLE
             background =
                 ColorManager.getDecorDrawable(
                     "candidate_background",

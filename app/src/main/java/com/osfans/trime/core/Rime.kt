@@ -9,9 +9,6 @@ import com.osfans.trime.BuildConfig
 import com.osfans.trime.data.base.DataManager
 import com.osfans.trime.data.opencc.OpenCCDictManager
 import com.osfans.trime.data.prefs.AppPrefs
-import com.osfans.trime.ime.core.InlinePreeditMode
-import com.osfans.trime.util.appContext
-import com.osfans.trime.util.isStorageAvailable
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
@@ -77,11 +74,9 @@ class Rime :
             },
         )
 
-    private val inlinePreeditMode by AppPrefs.defaultInstance().general.inlinePreeditMode
-    private val showAsciiSwitchTips by AppPrefs.defaultInstance().general.asciiSwitchTips
+    private val showAsciiSwitchTips by AppPrefs.defaultInstance().keyboard.asciiSwitchTips
 
     private var asciiSwitchTipsJob: Job? = null
-    private var isNullInputType = true
     private var lastAsciiTipsText = ""
     private var pagingMode = false
 
@@ -202,7 +197,7 @@ class Rime :
     }
 
     override suspend fun setNullInputType(value: Boolean) = withRimeContext {
-        isNullInputType = value
+        // Inline preedit is disabled; no-op kept for interface compatibility
     }
 
     override suspend fun getCandidates(
@@ -277,22 +272,7 @@ class Rime :
     }
 
     private fun handlePreedit(composition: CompositionProto) {
-        val mode = if (isNullInputType) {
-            InlinePreeditMode.DISABLE
-        } else {
-            inlinePreeditMode
-        }
-        val inlinePreedit = when (mode) {
-            InlinePreeditMode.DISABLE -> ""
-            InlinePreeditMode.COMPOSING_TEXT -> composition.preedit ?: ""
-            InlinePreeditMode.COMMIT_TEXT_PREVIEW -> composition.commitTextPreview ?: ""
-        }
-        val composition = if (mode == InlinePreeditMode.COMPOSING_TEXT) {
-            CompositionProto()
-        } else {
-            composition
-        }
-        handleRimeMessage(5, arrayOf(inlinePreedit))
+        handleRimeMessage(5, arrayOf(""))
         handleRimeMessage(6, arrayOf(composition))
     }
 
@@ -372,10 +352,6 @@ class Rime :
     }
 
     fun startup() {
-        if (!appContext.isStorageAvailable()) {
-            Timber.w("Skip starting rime: storage not available!")
-            return
-        }
         if (lifecycle.currentState != RimeLifecycle.State.STOPPED) {
             Timber.w("Skip starting rime: not at stopped state!")
             return

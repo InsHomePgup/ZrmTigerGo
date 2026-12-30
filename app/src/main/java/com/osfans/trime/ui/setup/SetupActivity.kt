@@ -11,23 +11,27 @@ import android.view.View
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import androidx.viewpager2.widget.ViewPager2
 import com.osfans.trime.R
+import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.databinding.ActivitySetupBinding
+import com.osfans.trime.ui.common.AppAppearanceHelper
 import com.osfans.trime.ui.setup.SetupPage.Companion.firstUndonePage
 import com.osfans.trime.ui.setup.SetupPage.Companion.isLastPage
 import com.osfans.trime.util.appContext
 import com.osfans.trime.util.createNotificationChannel
+import com.osfans.trime.util.isNightMode
 import splitties.systemservices.notificationManager
 
-class SetupActivity : FragmentActivity() {
+class SetupActivity : AppCompatActivity() {
     private lateinit var viewPager: ViewPager2
     private val viewModel: SetupViewModel by viewModels()
 
@@ -40,8 +44,14 @@ class SetupActivity : FragmentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppAppearanceHelper.applyNightMode(AppPrefs.defaultInstance().appearance.uiMode.getValue())
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val isNight = resources.configuration.isNightMode()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNight
+            isAppearanceLightNavigationBars = !isNight
+        }
         val binding = ActivitySetupBinding.inflate(layoutInflater)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             val sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -122,7 +132,7 @@ class SetupActivity : FragmentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         val fragment = supportFragmentManager.findFragmentByTag("f${viewPager.currentItem}")
-        (fragment as SetupFragment).sync()
+        (fragment as? SetupFragment)?.sync()
     }
 
     override fun onPause() {
@@ -142,7 +152,7 @@ class SetupActivity : FragmentActivity() {
                     ),
                 ).setAutoCancel(true)
                 .build()
-                .let { notificationManager.notify(NOTIFY_ID, it) }
+                .let { runCatching { notificationManager.notify(NOTIFY_ID, it) } }
         }
         super.onPause()
     }

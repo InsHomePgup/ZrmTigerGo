@@ -7,6 +7,7 @@ package com.osfans.trime.ime.core
 
 import android.annotation.SuppressLint
 import android.content.res.Resources
+import android.os.Build
 import android.view.View
 import android.view.WindowInsets
 import android.widget.PopupMenu
@@ -19,12 +20,10 @@ import androidx.lifecycle.lifecycleScope
 import com.osfans.trime.R
 import com.osfans.trime.core.RimeMessage
 import com.osfans.trime.daemon.RimeSession
-import com.osfans.trime.data.prefs.AppPrefs
 import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.Theme
-import com.osfans.trime.data.theme.ThemeManager
-import com.osfans.trime.data.theme.ThemePrefs
 import com.osfans.trime.ime.keyboard.InputFeedbackManager
+import com.osfans.trime.ui.common.AppAppearanceHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import splitties.dimensions.dp
@@ -35,7 +34,7 @@ abstract class BaseInputView(
     val service: TrimeInputMethodService,
     val rime: RimeSession,
     val theme: Theme,
-) : ConstraintLayout(service) {
+) : ConstraintLayout(AppAppearanceHelper.localizedImeContext(service)) {
     protected abstract fun handleRimeMessage(it: RimeMessage<*>)
 
     private var messageHandlerJob: Job? = null
@@ -94,8 +93,6 @@ abstract class BaseInputView(
         }
     }
 
-    private val navBarBackground by ThemeManager.prefs.navbarBackground
-
     private val navBarFrameHeight: Int
         get() {
             @SuppressLint("DiscouragedApi")
@@ -107,18 +104,14 @@ abstract class BaseInputView(
             }
         }
 
-    private val ignoreSystemGestureInsets by AppPrefs.defaultInstance().advanced.ignoreSystemGestureInsets
-
     protected fun getNavBarBottomInset(windowInsets: WindowInsets): Int {
-        if (navBarBackground != ThemePrefs.NavbarBackground.FULL) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             return 0
         }
         val insets = WindowInsetsCompat.toWindowInsetsCompat(windowInsets)
-        var mask = WindowInsetsCompat.Type.navigationBars()
-        if (!ignoreSystemGestureInsets) {
-            mask = mask or WindowInsetsCompat.Type.mandatorySystemGestures() or
-                WindowInsetsCompat.Type.systemGestures()
-        }
+        val mask = WindowInsetsCompat.Type.navigationBars() or
+            WindowInsetsCompat.Type.mandatorySystemGestures() or
+            WindowInsetsCompat.Type.systemGestures()
         val insetsBottom = insets.getInsets(mask).bottom
         return if (insetsBottom > 0) max(insetsBottom, navBarFrameHeight) else insetsBottom
     }

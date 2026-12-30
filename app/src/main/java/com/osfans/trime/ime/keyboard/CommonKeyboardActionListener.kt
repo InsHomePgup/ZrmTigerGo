@@ -19,10 +19,7 @@ import com.osfans.trime.core.RimeKeyEvent
 import com.osfans.trime.core.RimeKeyMapping
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.daemon.launchOnReady
-import com.osfans.trime.data.prefs.AppPrefs
-import com.osfans.trime.data.theme.ColorManager
 import com.osfans.trime.data.theme.KeyActionManager
-import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.ime.clipboard.ClipboardWindow
 import com.osfans.trime.ime.core.InputView
 import com.osfans.trime.ime.core.TrimeInputMethodService
@@ -30,19 +27,12 @@ import com.osfans.trime.ime.dependency.InputDependencyManager
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
 import com.osfans.trime.ime.enums.Keycode
 import com.osfans.trime.ime.switches.SwitchOptionWindow
-import com.osfans.trime.ime.symbol.LiquidData
-import com.osfans.trime.ime.symbol.LiquidWindow
 import com.osfans.trime.ime.window.BoardWindowManager
-import com.osfans.trime.ui.main.settings.ColorPickerDialog
-import com.osfans.trime.ui.main.settings.SoundEffectPickerDialog
-import com.osfans.trime.ui.main.settings.ThemePickerDialog
 import com.osfans.trime.util.AppUtils
-import com.osfans.trime.util.InputMethodUtils
 import com.osfans.trime.util.buildIntentFromAction
 import com.osfans.trime.util.buildIntentFromArgument
 import com.osfans.trime.util.customFormatDateTime
 import com.osfans.trime.util.isAsciiPrintable
-import com.osfans.trime.util.toast
 import kotlinx.coroutines.launch
 import org.kodein.di.instance
 import splitties.systemservices.clipboardManager
@@ -57,10 +47,7 @@ class CommonKeyboardActionListener {
     private val rime: RimeSession by di.instance()
     private val windowManager: BoardWindowManager by di.instance()
     private val keyboardWindow: KeyboardWindow by di.instance()
-    private val liquidWindow: LiquidWindow by di.instance()
     private val inputView: InputView by di.instance()
-
-    private val prefs = AppPrefs.defaultInstance()
 
     private var shouldReleaseKey: Boolean = false
 
@@ -69,28 +56,6 @@ class CommonKeyboardActionListener {
             service.lifecycleScope.launch {
                 service.showDialog(dialog(api))
             }
-        }
-    }
-
-    private fun showThemePicker() {
-        showDialog { api ->
-            ThemePickerDialog.build(service.lifecycleScope, context) {
-                api.commitComposition()
-            }
-        }
-    }
-
-    private fun showColorPicker() {
-        showDialog { api ->
-            ColorPickerDialog.build(service.lifecycleScope, context) {
-                api.commitComposition()
-            }
-        }
-    }
-
-    private fun showSoundEffectPicker() {
-        showDialog {
-            SoundEffectPickerDialog.build(service.lifecycleScope, context)
         }
     }
 
@@ -118,15 +83,11 @@ class CommonKeyboardActionListener {
     val listener by lazy {
         object : KeyboardActionListener {
             override fun onPress(keyEventCode: Int) {
-                InputFeedbackManager.run {
-                    keyPressSound(keyEventCode)
-                    keyPressSpeak(keyEventCode)
-                }
+                InputFeedbackManager.keyPressSound(keyEventCode)
             }
 
             override fun onRelease(keyEventCode: Int) {
                 if (shouldReleaseKey) {
-                    // FIXME: 释放按键可能不对
                     val value = RimeKeyMapping.keyCodeToVal(keyEventCode)
                     if (value != RimeKeyMapping.RimeKey_VoidSymbol) {
                         service.postRimeJob {
@@ -141,7 +102,6 @@ class CommonKeyboardActionListener {
                     action.commit.isNotEmpty() -> {
                         val text = action.commit
                         if (rime.run { statusCached }.isComposing) {
-                            // 有未上屏的编码：先上屏首选，再上屏这段文字（同一队列里保证顺序）
                             service.postRimeJob {
                                 commitComposition()
                                 service.commitText(text)
@@ -167,9 +127,7 @@ class CommonKeyboardActionListener {
                         KeyEvent.KEYCODE_LANGUAGE_SWITCH -> handleLanguageSwitch(action)
                         KeyEvent.KEYCODE_FUNCTION -> handleFunctionCommand(action)
                         KeyEvent.KEYCODE_SETTINGS -> handleSettings(action)
-                        KeyEvent.KEYCODE_PROG_RED -> showColorPicker()
                         KeyEvent.KEYCODE_MENU -> showEnabledSchemaPicker()
-                        KeyEvent.KEYCODE_VOICE_ASSIST -> switchToVoiceInputMethod()
                         else -> handleDefaultKeyAction(action)
                     }
                 }
@@ -205,11 +163,8 @@ class CommonKeyboardActionListener {
                 val arg = expandActiveText(action.option)
 
                 when (action.command) {
-                    "liquid_keyboard" -> handleLiquidKeyboard(arg)
                     "menu_keyboard" -> windowManager.attachWindow(SwitchOptionWindow())
                     "clipboard_window" -> handleClipboardWindow(arg)
-                    "set_color_scheme" -> handleColorScheme(arg)
-                    "set_theme" -> handleTheme(arg)
                     "broadcast" -> service.sendBroadcast(Intent(arg))
                     "clipboard" -> handleClipboard()
                     "commit" -> service.commitText(arg)
@@ -223,49 +178,9 @@ class CommonKeyboardActionListener {
                 }
             }
 
-            private fun handleLiquidKeyboard(arg: String) {
-                // for compatibility
-                if (arg == "剪贴" || arg == "clipboard") {
-                    windowManager.attachWindow(ClipboardWindow())
-                    return
-                }
-                val liquidTagList = LiquidData.getTagList()
-                val index = liquidTagList.indexOfFirst { tag ->
-                    tag.label == arg || runCatching {
-                        LiquidData.Type.valueOf(arg.uppercase())
-                    }.getOrNull() == tag.type
-                }
-
-                if (index >= 0) {
-                    windowManager.attachWindow(LiquidWindow)
-                    liquidWindow.setDataByIndex(index)
-                } else {
-                    windowManager.attachWindow(KeyboardWindow)
-                }
-            }
-
             private fun handleClipboardWindow(arg: String) {
                 val tabIndex = arg.toIntOrNull()?.coerceIn(0, 1) ?: 0
                 windowManager.attachWindow(ClipboardWindow(tabIndex))
-            }
-
-            private fun handleColorScheme(arg: String) {
-                ThemeManager.activeTheme.colorSchemes
-                    .find { it.id == arg }
-                    ?.let { ColorManager.setColorScheme(it) }
-            }
-
-            private fun handleTheme(arg: String) {
-                if (arg.isEmpty()) {
-                    // 参数为空时，刷新当前主题
-                    ThemeManager.selectTheme(ThemeManager.prefs.selectedTheme.getValue())
-                } else {
-                    // 通过主题名称查找对应的配置ID并切换主题
-                    ThemeManager.getAllThemes()
-                        .find { it.name.equals(arg, ignoreCase = true) }?.let {
-                            ThemeManager.selectTheme(it.configId)
-                        }
-                }
             }
 
             private fun handleClipboard() {
@@ -323,47 +238,12 @@ class CommonKeyboardActionListener {
 
             private fun handleSettings(action: KeyAction) {
                 when (action.option) {
-                    "theme" -> showThemePicker()
-                    "color" -> showColorPicker()
                     "schema" -> AppUtils.launchMainToSchemaList(context)
-                    "sound" -> showSoundEffectPicker()
                     else -> AppUtils.launchMainActivity(service)
                 }
             }
 
-            private fun switchToVoiceInputMethod() {
-                val pkgName = prefs.general.preferredVoiceInput.getValue()
-                val voiceInputSubType = if (pkgName.isNotEmpty()) {
-                    InputMethodUtils.voiceInputMethods().find {
-                        it.first.packageName == pkgName
-                    }?.let {
-                        it.first.id to it.second
-                    } ?: InputMethodUtils.firstVoiceInput()
-                } else {
-                    InputMethodUtils.firstVoiceInput()
-                }
-                if (voiceInputSubType != null) {
-                    val (id, subType) = voiceInputSubType
-                    InputMethodUtils.switchInputMethod(service, id, subType)
-                } else {
-                    service.toast(R.string.no_voice_input_installed)
-                }
-            }
-
             private fun handleDefaultKeyAction(action: KeyAction) {
-                val shouldHookShiftKey = when {
-                    prefs.keyboard.hookShiftSpace.getValue() && action.code == KeyEvent.KEYCODE_SPACE -> true
-                    prefs.keyboard.hookShiftNum.getValue() && action.code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> true
-                    prefs.keyboard.hookShiftSymbol.getValue() && action.code in KeyEvent.KEYCODE_GRAVE..KeyEvent.KEYCODE_SLASH -> true
-                    prefs.keyboard.hookShiftSymbol.getValue() && action.code in setOf(KeyEvent.KEYCODE_COMMA, KeyEvent.KEYCODE_PERIOD) -> true
-                    else -> false
-                }
-
-                if (action.modifier == 0 && KeyboardSwitcher.currentKeyboard.isOnlyShiftOn && shouldHookShiftKey) {
-                    onKey(action.code, 0)
-                    return
-                }
-
                 val modifier = when {
                     action.modifier == 0 -> KeyboardSwitcher.currentKeyboard.modifier
                     (action.modifier and KeyEvent.META_CTRL_ON) != 0 && isNavigationKey(action.code) ->
@@ -395,10 +275,6 @@ class CommonKeyboardActionListener {
                 }
                 val modifiers = KeyModifiers.fromMetaState(m).modifiers
                 service.postRimeJob {
-                    if (service.hookKeyboard(keyEventCode, m)) {
-                        Timber.d("handleKey: hook")
-                        return@postRimeJob
-                    }
                     if (processKey(value, modifiers)) {
                         shouldReleaseKey = true
                         Timber.d("handleKey: processKey")
@@ -408,7 +284,6 @@ class CommonKeyboardActionListener {
                         Timber.d("handleKey: openCategory")
                         return@postRimeJob
                     }
-                    // other special cases
                     if (keyEventCode == KeyEvent.KEYCODE_BACK) {
                         service.requestHideSelf(0)
                     }
@@ -451,12 +326,8 @@ class CommonKeyboardActionListener {
     }
 
     companion object {
-        /** Pattern for braced key event like `{Left}`, `{Right}`, etc. */
         private val BRACED_KEY_EVENT = """^(\{[^{}]+\}).*$""".toRegex()
-
-        /** Pattern for unbraced characters (including {Escape}) like `abc`, `{Escape}jk` etc. */
         private val UNBRACED_CHAR = """^((\{Escape\})?[^{}]+).*$""".toRegex()
-
         private val PLACEHOLDER_PATTERN = Regex(".*(%([1-4]\\$)?s).*")
     }
 }

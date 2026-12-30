@@ -24,7 +24,7 @@ class ClipboardTitleUi(override val ctx: Context, private val theme: Theme) : Ui
 
     val tabLayout = InputTabLayout(ctx)
 
-    val deleteAllButton = ToolButton(ctx, R.drawable.ic_baseline_delete_sweep_24)
+    val deleteAllButton = ToolButton(ctx, R.drawable.ic_kb_delete_sweep)
 
     private val size = theme.generalStyle.run { candidateViewHeight + commentHeight }
 

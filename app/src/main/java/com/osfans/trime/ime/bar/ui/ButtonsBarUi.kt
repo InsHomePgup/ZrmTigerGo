@@ -57,7 +57,24 @@ class ButtonsBarUi(
         val buttons = theme.toolBar.buttons
         firstButton = buttons.firstOrNull()?.let { toolButton(it) }
 
-        buttons.drop(1).forEach { config ->
+        val extraButtons = buildList {
+            if (buttons.none { it.action.equals("Settings", ignoreCase = true) }) {
+                val template = buttons.firstOrNull() ?: theme.toolBar.primaryButton
+                val settingsButton =
+                    template?.copy(
+                        foreground = template.foreground.copy(style = "ic@settings"),
+                        action = "Settings",
+                        longPressAction = "",
+                    ) ?: ToolBar.Button(
+                        foreground = ToolBar.Button.Foreground(style = "ic@settings"),
+                        action = "Settings",
+                    )
+                add(settingsButton)
+            }
+            addAll(buttons.drop(1))
+        }
+
+        extraButtons.forEach { config ->
             val button = toolButton(config)
             val size = getButtonSize(config)
             val lParams = FlexboxLayout.LayoutParams(size.first, size.second).apply {
